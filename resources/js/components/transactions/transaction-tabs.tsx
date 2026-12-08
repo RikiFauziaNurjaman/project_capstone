@@ -1,10 +1,11 @@
 import { Link } from '@inertiajs/react';
-import { ArrowDownToLine, ArrowUpFromLine } from 'lucide-react';
+import { ArrowDownToLine, ArrowUpFromLine, Undo2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { index as issuesIndex } from '@/routes/transactions/issues';
 import { index as receiptsIndex } from '@/routes/transactions/receipts';
+import { index as returnsIndex } from '@/routes/transactions/returns';
 
-export type TransactionTabKey = 'receipts' | 'issues';
+export type TransactionTabKey = 'receipts' | 'issues' | 'returns';
 
 const TABS: Array<{
     key: TransactionTabKey;
@@ -23,6 +24,12 @@ const TABS: Array<{
         label: 'Barang Keluar',
         href: issuesIndex(),
         icon: ArrowUpFromLine,
+    },
+    {
+        key: 'returns',
+        label: 'Barang Kembali',
+        href: returnsIndex(),
+        icon: Undo2,
     },
 ];
 

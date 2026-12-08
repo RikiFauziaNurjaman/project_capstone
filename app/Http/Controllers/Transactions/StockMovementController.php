@@ -6,6 +6,7 @@ use App\Enums\StockMovementType;
 use App\Http\Controllers\Controller;
 use App\Models\GoodsIssue;
 use App\Models\GoodsReceipt;
+use App\Models\GoodsReturn;
 use App\Models\Item;
 use App\Models\StockMovement;
 use App\Models\StockOpname;
@@ -68,6 +69,9 @@ class StockMovementController extends Controller
                 } elseif ($reference instanceof GoodsIssue) {
                     $referenceNumber = $reference->number;
                     $referenceKind = 'issue';
+                } elseif ($reference instanceof GoodsReturn) {
+                    $referenceNumber = $reference->number;
+                    $referenceKind = 'return';
                 } elseif ($reference instanceof StockOpname) {
                     $referenceNumber = $reference->number;
                     $referenceKind = 'opname';

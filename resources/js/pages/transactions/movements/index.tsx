@@ -36,6 +36,7 @@ import { show as showIssue } from '@/routes/transactions/issues';
 import { index } from '@/routes/transactions/movements';
 import { show as showOpname } from '@/routes/transactions/opnames';
 import { show as showReceipt } from '@/routes/transactions/receipts';
+import { show as showReturn } from '@/routes/transactions/returns';
 import type {
     EnumOption,
     StockMovementRecord,
@@ -68,6 +69,7 @@ const TYPE_VARIANT: Record<StockMovementTypeValue, StatusBadgeVariant> = {
     initial: 'neutral',
     in: 'success',
     out: 'danger',
+    return: 'info',
     adjustment: 'warning',
 };
 
@@ -173,9 +175,11 @@ export default function StockMovementsIndex({
                 ? showReceipt(row.reference_id)
                 : row.reference_kind === 'issue'
                   ? showIssue(row.reference_id)
-                  : row.reference_kind === 'opname'
-                    ? showOpname(row.reference_id)
-                    : null;
+                  : row.reference_kind === 'return'
+                    ? showReturn(row.reference_id)
+                    : row.reference_kind === 'opname'
+                      ? showOpname(row.reference_id)
+                      : null;
 
         if (!href) {
             return (

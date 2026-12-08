@@ -119,6 +119,12 @@ class GoodsIssueController extends Controller
         $issue->load([
             'user:id,name',
             'items' => fn ($query) => $query->with(['item:id,sku,name,unit_id', 'item.unit:id,code,name'])->orderBy('id'),
+            'returns' => fn ($query) => $query
+                ->with('user:id,name')
+                ->withCount('items')
+                ->withSum('items as total_qty', 'qty')
+                ->orderByDesc('return_date')
+                ->orderByDesc('id'),
         ]);
 
         $movementCosts = StockMovement::query()

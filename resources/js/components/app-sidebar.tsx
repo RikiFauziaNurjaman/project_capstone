@@ -231,7 +231,8 @@ export function AppSidebar({
         if (targetUrl === toUrl(receiptsIndex())) {
             return (
                 isCurrentOrParentUrl('/transactions/receipts') ||
-                isCurrentOrParentUrl('/transactions/issues')
+                isCurrentOrParentUrl('/transactions/issues') ||
+                isCurrentOrParentUrl('/transactions/returns')
             );
         }
 

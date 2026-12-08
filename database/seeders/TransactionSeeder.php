@@ -3,10 +3,13 @@
 namespace Database\Seeders;
 
 use App\Enums\GoodsIssuePurpose;
+use App\Enums\GoodsReturnCondition;
+use App\Enums\GoodsReturnStatus;
 use App\Enums\StockMovementType;
 use App\Enums\StockOpnameStatus;
 use App\Models\GoodsIssue;
 use App\Models\GoodsReceipt;
+use App\Models\GoodsReturn;
 use App\Models\Item;
 use App\Models\StockMovement;
 use App\Models\StockOpname;
@@ -158,6 +161,32 @@ class TransactionSeeder extends Seeder
             'reference_type' => StockOpname::class,
             'reference_id' => $completedOpname->id,
             'moved_at' => now()->subDays(1),
+        ]);
+
+        // 4. Sample Pending Goods Return from Goods Issue
+        $goodsReturn = GoodsReturn::query()->create([
+            'number' => "RTN-{$prefix}-0001",
+            'goods_issue_id' => $issue->id,
+            'return_date' => now()->toDateString(),
+            'returned_by' => 'Budi Santoso (Tukang Produksi)',
+            'status' => GoodsReturnStatus::Pending,
+            'notes' => 'Sisa material proyek neonbox yang belum terpakai dan potongan rusak.',
+            'created_by' => $staff->id,
+        ]);
+
+        $goodsReturn->items()->createMany([
+            [
+                'item_id' => $acrylic->id,
+                'qty' => 1,
+                'condition' => GoodsReturnCondition::Good,
+                'notes' => 'Lembaran utuh masih tersegel',
+            ],
+            [
+                'item_id' => $hollow->id,
+                'qty' => 1,
+                'condition' => GoodsReturnCondition::Damaged,
+                'notes' => 'Ujung bengkok saat pemotongan',
+            ],
         ]);
     }
 }
