@@ -71,7 +71,7 @@ function NeonboxBrandMark({ className = 'size-5' }: { className?: string }) {
 
 export default function Login({ status, canResetPassword }: Props) {
     const { name } = usePage().props;
-    const brandName = name && name !== 'Laravel' ? name : 'Inventory Neonbox';
+    const brandName = name && name !== 'Laravel' ? name : 'CV Multi Karya Sukses';
 
     return (
         <>
