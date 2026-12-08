@@ -10,8 +10,20 @@ Route::middleware(['auth', 'verified'])
     ->prefix('master')
     ->name('master.')
     ->group(function () {
-        Route::resource('items', ItemController::class)->only(['index', 'store', 'update', 'destroy']);
-        Route::resource('categories', CategoryController::class)->only(['index', 'store', 'update', 'destroy']);
-        Route::resource('units', UnitController::class)->only(['index', 'store', 'update', 'destroy']);
-        Route::resource('suppliers', SupplierController::class)->only(['index', 'store', 'update', 'destroy']);
+        $resources = [
+            'items' => ItemController::class,
+            'categories' => CategoryController::class,
+            'units' => UnitController::class,
+            'suppliers' => SupplierController::class,
+        ];
+
+        foreach ($resources as $resource => $controller) {
+            Route::resource($resource, $controller)
+                ->only(['index'])
+                ->middleware("role_or_permission:admin|master.{$resource}.view|master.{$resource}.manage");
+
+            Route::resource($resource, $controller)
+                ->only(['store', 'update', 'destroy'])
+                ->middleware("role_or_permission:admin|master.{$resource}.manage");
+        }
     });

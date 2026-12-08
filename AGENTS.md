@@ -53,7 +53,8 @@ Dokumen ini adalah aturan bersama untuk semua anggota tim dan AI assistant. Tuju
 ### Keamanan (Wajib)
 - Semua route aplikasi berada di dalam middleware `['auth', 'verified']`.
 - Otorisasi pakai Spatie Permission: middleware `role_or_permission:...` di route (lihat `routes/users.php`) dan/atau `authorize()` di Form Request. Jangan hanya menyembunyikan tombol di frontend — **backend wajib mengecek izin**.
-- Penamaan permission: `{modul}.{aksi}`, contoh `items.view`, `items.manage`.
+- Penamaan permission: `{modul}.{aksi}`, contoh `master.items.view`, `master.items.manage`, `users.manage`. Daftar lengkap ada di `docs/hak-akses.md` dan `RolePermissionSeeder`.
+- Contoh route: `index` → `role_or_permission:admin|master.items.view|master.items.manage`, aksi tulis → `role_or_permission:admin|master.items.manage` (lihat `routes/master.php`).
 - Kolom sort/filter dari request **wajib di-whitelist** (`in_array($sortBy, [...], true)`) sebelum masuk ke `orderBy()`. Jangan pernah memasukkan input user langsung ke `orderBy`, `DB::raw`, `selectRaw`, atau `whereRaw` — gunakan parameter binding (`?`).
 - Jangan matikan proteksi CSRF, mass assignment (`$guarded = []`), atau escaping output.
 - Jangan pernah mengirim data sensitif (password, token, `two_factor_secret`, `remember_token`) ke props Inertia. Kirim hanya kolom yang dibutuhkan halaman.
@@ -103,13 +104,21 @@ Aplikasi ini adalah **aplikasi bisnis/inventori**: utamakan jelas, padat informa
 - Uji: jalur sukses, validasi gagal, dan **otorisasi** (user tanpa izin mendapat 403 / redirect).
 - Gunakan factory, bukan insert manual. Jalankan test yang relevan saja: `php artisan test --compact --filter=NamaTest`.
 
-## 7. Git & Kolaborasi
+## 7. Dokumentasi & Catatan (Wajib)
+
+- Setiap fitur baru, perbaikan bug, perubahan database, atau perubahan hak akses **wajib** membuat satu file catatan di `docs/catatan/YYYY-MM-DD-judul-singkat.md` mengikuti template di `docs/README.md` (Latar Belakang, Perubahan, Dampak, Pengujian, Tindak Lanjut).
+- Perubahan role/permission wajib memperbarui `docs/hak-akses.md`.
+- Catatan ikut dalam commit/PR yang sama dengan kodenya. AI assistant wajib membuat catatan ini tanpa perlu diminta.
+- Tulis singkat dalam Bahasa Indonesia; tunjuk file yang diubah, jangan menyalin kode.
+
+## 8. Git & Kolaborasi
 
 - Jangan commit langsung ke `main`; buat branch `feature/nama-fitur` atau `fix/nama-bug`, lalu Pull Request dan minta review teman.
 - Pesan commit jelas dalam Bahasa Indonesia, contoh: `tambah filter stok menipis di master barang`.
 - Jangan commit: `.env`, `vendor/`, `node_modules/`, `public/build/`, file lock selain `composer.lock` & `package-lock.json`.
 - Migration yang sudah di-merge ke `main` **jangan diedit** — buat migration baru.
 - Pastikan `composer run ci:check` lolos sebelum membuat PR.
+- AI assistant **tidak boleh** commit atau push kecuali diminta secara eksplisit; biarkan anggota tim yang melakukan commit.
 
 <laravel-boost-guidelines>
 === foundation rules ===

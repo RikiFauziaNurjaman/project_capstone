@@ -5,7 +5,23 @@ use App\Models\Item;
 use App\Models\Supplier;
 use App\Models\Unit;
 use App\Models\User;
+use Database\Seeders\RolePermissionSeeder;
 use Inertia\Testing\AssertableInertia as Assert;
+
+beforeEach(function () {
+    $this->seed(RolePermissionSeeder::class);
+});
+
+function createUserWithRole(?string $role): User
+{
+    $user = User::factory()->create(['role' => $role ?? 'gudang']);
+
+    if ($role !== null) {
+        $user->syncRoles([$role]);
+    }
+
+    return $user;
+}
 
 test('guests are redirected to login for master data routes', function (string $routeName) {
     $this->get(route($routeName))->assertRedirect(route('login'));
@@ -16,9 +32,36 @@ test('guests are redirected to login for master data routes', function (string $
     'suppliers' => 'master.suppliers.index',
 ]);
 
-test('authenticated users can manage units and cannot delete units in use', function () {
-    $user = User::factory()->create();
-    $this->actingAs($user);
+test('users without master data permission are forbidden', function (string $resource) {
+    $this->actingAs(createUserWithRole(null));
+
+    $this->get(route("master.{$resource}.index"))->assertForbidden();
+    $this->post(route("master.{$resource}.store"), [])->assertForbidden();
+})->with(['items', 'categories', 'units', 'suppliers']);
+
+test('leaders can view master data but cannot modify it', function () {
+    $this->actingAs(createUserWithRole('pimpinan'));
+
+    $unit = Unit::query()->create(['code' => 'PCS', 'name' => 'Pieces']);
+
+    $this->get(route('master.units.index'))->assertOk();
+
+    $this->post(route('master.units.store'), ['code' => 'BOX', 'name' => 'Box'])->assertForbidden();
+    $this->put(route('master.units.update', $unit), ['code' => 'PCS', 'name' => 'Buah'])->assertForbidden();
+    $this->delete(route('master.units.destroy', $unit))->assertForbidden();
+
+    expect($unit->fresh()->name)->toBe('Pieces');
+    expect(Unit::query()->where('code', 'BOX')->exists())->toBeFalse();
+});
+
+test('admins can access master data', function () {
+    $this->actingAs(createUserWithRole('admin'));
+
+    $this->get(route('master.items.index'))->assertOk();
+});
+
+test('warehouse staff can manage units and cannot delete units in use', function () {
+    $this->actingAs(createUserWithRole('gudang'));
 
     $this->post(route('master.units.store'), [
         'code' => 'pcs',
@@ -57,9 +100,8 @@ test('authenticated users can manage units and cannot delete units in use', func
     expect(Unit::query()->whereKey($unusedUnit->id)->exists())->toBeFalse();
 });
 
-test('authenticated users can manage categories and circular hierarchy is rejected', function () {
-    $user = User::factory()->create();
-    $this->actingAs($user);
+test('warehouse staff can manage categories and circular hierarchy is rejected', function () {
+    $this->actingAs(createUserWithRole('gudang'));
 
     $this->post(route('master.categories.store'), [
         'name' => 'Material Utama',
@@ -85,9 +127,8 @@ test('authenticated users can manage categories and circular hierarchy is reject
     expect(Category::query()->whereKey($child->id)->exists())->toBeFalse();
 });
 
-test('authenticated users can manage suppliers', function () {
-    $user = User::factory()->create();
-    $this->actingAs($user);
+test('warehouse staff can manage suppliers', function () {
+    $this->actingAs(createUserWithRole('gudang'));
 
     $this->post(route('master.suppliers.store'), [
         'name' => 'PT. Sumber Akrilik',
@@ -109,9 +150,8 @@ test('authenticated users can manage suppliers', function () {
     expect(Supplier::query()->whereKey($supplier->id)->exists())->toBeFalse();
 });
 
-test('authenticated users can manage items with specs and unit conversions', function () {
-    $user = User::factory()->create();
-    $this->actingAs($user);
+test('warehouse staff can manage items with specs and unit conversions', function () {
+    $this->actingAs(createUserWithRole('gudang'));
 
     $category = Category::query()->create(['name' => 'Kelistrikan']);
     $pcs = Unit::query()->create(['code' => 'PCS', 'name' => 'Pieces']);
