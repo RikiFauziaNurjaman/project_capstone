@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Master;
 use App\Enums\StockMovementType;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Master\StoreItemRequest;
+use App\Http\Requests\Master\UpdateItemConversionsRequest;
 use App\Http\Requests\Master\UpdateItemRequest;
 use App\Models\Category;
 use App\Models\Item;
@@ -88,6 +89,30 @@ class ItemController extends Controller
         ]);
     }
 
+    public function create(): Response
+    {
+        return Inertia::render('master/items/create', [
+            'categories' => Category::query()->orderBy('name')->get(['id', 'name', 'parent_id']),
+            'units' => Unit::query()->orderBy('code')->get(['id', 'code', 'name']),
+        ]);
+    }
+
+    public function edit(Item $item): Response
+    {
+        $item->load([
+            'category:id,name',
+            'unit:id,code,name',
+            'conversions' => fn ($query) => $query->with('unit:id,code,name')->orderBy('id'),
+        ]);
+
+        return Inertia::render('master/items/edit', [
+            'item' => $item,
+            'hasTransactions' => $this->hasTransactions($item),
+            'categories' => Category::query()->orderBy('name')->get(['id', 'name', 'parent_id']),
+            'units' => Unit::query()->orderBy('code')->get(['id', 'code', 'name']),
+        ]);
+    }
+
     public function store(StoreItemRequest $request): RedirectResponse
     {
         $validated = $request->validated();
@@ -133,8 +158,9 @@ class ItemController extends Controller
     {
         $validated = $request->validated();
         $hasTransactions = $this->hasTransactions($item);
+        $shouldSyncConversions = $request->has('conversions');
 
-        DB::transaction(function () use ($item, $validated, $hasTransactions): void {
+        DB::transaction(function () use ($item, $validated, $hasTransactions, $shouldSyncConversions): void {
             $attributes = [
                 'sku' => $validated['sku'],
                 'name' => $validated['name'],
@@ -152,7 +178,14 @@ class ItemController extends Controller
 
             $item->update($attributes);
 
-            $this->syncConversions($item, $validated['conversions'] ?? []);
+            if ($shouldSyncConversions) {
+                $this->syncConversions($item, $validated['conversions'] ?? []);
+            } else {
+                // Remove any existing conversion that now equals the updated base unit.
+                $item->conversions()
+                    ->where('unit_id', $item->unit_id)
+                    ->delete();
+            }
 
             if (! $hasTransactions) {
                 $item->stockMovements()
@@ -177,6 +210,22 @@ class ItemController extends Controller
         Inertia::flash('toast', [
             'type' => 'success',
             'message' => 'Barang berhasil diperbarui.',
+        ]);
+
+        return to_route('master.items.index');
+    }
+
+    public function updateConversions(UpdateItemConversionsRequest $request, Item $item): RedirectResponse
+    {
+        $validated = $request->validated();
+
+        DB::transaction(function () use ($item, $validated): void {
+            $this->syncConversions($item, $validated['conversions']);
+        });
+
+        Inertia::flash('toast', [
+            'type' => 'success',
+            'message' => "Konversi unit untuk {$item->name} berhasil diperbarui.",
         ]);
 
         return back();

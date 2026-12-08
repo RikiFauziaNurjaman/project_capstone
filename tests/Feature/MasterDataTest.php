@@ -206,3 +206,50 @@ test('warehouse staff can manage items with specs and unit conversions', functio
     $this->delete(route('master.items.destroy', $item))->assertRedirect();
     expect(Item::query()->whereKey($item->id)->exists())->toBeFalse();
 });
+
+test('warehouse staff can manage item unit conversions via dedicated endpoint and editing item preserves them', function () {
+    $this->actingAs(createUserWithRole('gudang'));
+
+    $pcs = Unit::factory()->create(['code' => 'PCS', 'name' => 'Pieces']);
+    $pack = Unit::factory()->create(['code' => 'PACK', 'name' => 'Pack']);
+    $box = Unit::factory()->create(['code' => 'BOX', 'name' => 'Box']);
+    $item = Item::factory()->create(['unit_id' => $pcs->id]);
+
+    // Reject conversion equal to base unit
+    $this->put(route('master.items.conversions.update', $item), [
+        'conversions' => [
+            ['unit_id' => $pcs->id, 'factor' => 10],
+        ],
+    ])->assertSessionHasErrors('conversions.0.unit_id');
+
+    // Save conversions via dedicated endpoint
+    $this->put(route('master.items.conversions.update', $item), [
+        'conversions' => [
+            ['unit_id' => $pack->id, 'factor' => 20],
+            ['unit_id' => $box->id, 'factor' => 100],
+        ],
+    ])->assertRedirect();
+
+    expect($item->fresh()->conversions)->toHaveCount(2);
+
+    // Updating item without conversions field preserves existing conversions
+    $this->put(route('master.items.update', $item), [
+        'sku' => $item->sku,
+        'name' => 'Renamed Item',
+        'category_id' => $item->category_id,
+        'unit_id' => $item->unit_id,
+        'stock_qty' => $item->stock_qty,
+        'min_stock' => $item->min_stock,
+        'avg_cost' => $item->avg_cost,
+        'is_active' => true,
+    ])->assertRedirect(route('master.items.index'));
+
+    expect($item->fresh()->name)->toBe('Renamed Item');
+    expect($item->fresh()->conversions)->toHaveCount(2);
+
+    // Leaders cannot modify conversions
+    $this->actingAs(createUserWithRole('pimpinan'));
+    $this->put(route('master.items.conversions.update', $item), [
+        'conversions' => [],
+    ])->assertForbidden();
+});

@@ -219,9 +219,9 @@ export default function SuppliersIndex({ suppliers, filters }: Props) {
             ? [
                   {
                       key: 'actions',
-                      header: '',
+                      header: 'Aksi',
                       align: 'right' as const,
-                      headerClassName: 'w-12',
+                      headerClassName: 'w-20',
                       cell: (row: SupplierRecord) => (
                           <DropdownMenu>
                               <DropdownMenuTrigger asChild>

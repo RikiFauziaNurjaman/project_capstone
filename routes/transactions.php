@@ -10,7 +10,21 @@ Route::middleware(['auth', 'verified'])
     ->prefix('transactions')
     ->name('transactions.')
     ->group(function () {
-        Route::middleware('role_or_permission:admin|transactions.view|transactions.manage')->group(function () {
+        Route::middleware('role_or_permission:developer|admin|transactions.manage')->group(function () {
+            Route::get('receipts/create', [GoodsReceiptController::class, 'create'])->name('receipts.create');
+            Route::post('receipts', [GoodsReceiptController::class, 'store'])->name('receipts.store');
+
+            Route::get('issues/create', [GoodsIssueController::class, 'create'])->name('issues.create');
+            Route::post('issues', [GoodsIssueController::class, 'store'])->name('issues.store');
+
+            Route::post('opnames', [StockOpnameController::class, 'store'])->name('opnames.store');
+            Route::put('opnames/{opname}', [StockOpnameController::class, 'update'])->name('opnames.update');
+            Route::post('opnames/{opname}/finalize', [StockOpnameController::class, 'finalize'])->name('opnames.finalize');
+            Route::post('opnames/{opname}/cancel', [StockOpnameController::class, 'cancel'])->name('opnames.cancel');
+            Route::delete('opnames/{opname}', [StockOpnameController::class, 'destroy'])->name('opnames.destroy');
+        });
+
+        Route::middleware('role_or_permission:developer|admin|transactions.view|transactions.manage')->group(function () {
             Route::get('receipts', [GoodsReceiptController::class, 'index'])->name('receipts.index');
             Route::get('receipts/{receipt}', [GoodsReceiptController::class, 'show'])->name('receipts.show');
 
@@ -21,16 +35,5 @@ Route::middleware(['auth', 'verified'])
 
             Route::get('opnames', [StockOpnameController::class, 'index'])->name('opnames.index');
             Route::get('opnames/{opname}', [StockOpnameController::class, 'show'])->name('opnames.show');
-        });
-
-        Route::middleware('role_or_permission:admin|transactions.manage')->group(function () {
-            Route::post('receipts', [GoodsReceiptController::class, 'store'])->name('receipts.store');
-            Route::post('issues', [GoodsIssueController::class, 'store'])->name('issues.store');
-
-            Route::post('opnames', [StockOpnameController::class, 'store'])->name('opnames.store');
-            Route::put('opnames/{opname}', [StockOpnameController::class, 'update'])->name('opnames.update');
-            Route::post('opnames/{opname}/finalize', [StockOpnameController::class, 'finalize'])->name('opnames.finalize');
-            Route::post('opnames/{opname}/cancel', [StockOpnameController::class, 'cancel'])->name('opnames.cancel');
-            Route::delete('opnames/{opname}', [StockOpnameController::class, 'destroy'])->name('opnames.destroy');
         });
     });

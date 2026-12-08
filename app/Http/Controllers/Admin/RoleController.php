@@ -17,7 +17,7 @@ class RoleController extends Controller
     /**
      * @var list<string>
      */
-    private const array CORE_ROLES = ['admin', 'gudang', 'pimpinan'];
+    private const array CORE_ROLES = ['developer', 'admin', 'staff', 'gudang', 'pimpinan'];
 
     public function index(): Response
     {
@@ -76,7 +76,7 @@ class RoleController extends Controller
 
         $permissions = $validated['permissions'] ?? [];
 
-        if ($role->name === 'admin') {
+        if (in_array($role->name, ['developer', 'admin'], true)) {
             $permissions = array_values(array_unique([
                 ...$permissions,
                 'users.view',

@@ -15,21 +15,14 @@ import {
     FormField,
     PageContainer,
     PageHeader,
+    SearchableSelect,
     SectionCard,
     StatusBadge,
 } from '@/components/common';
 import type { StatusBadgeVariant } from '@/components/common';
 import InputError from '@/components/input-error';
-import { TransactionTabs } from '@/components/transactions/transaction-tabs';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
 import {
     Table,
@@ -106,6 +99,17 @@ export default function StockOpnameShow({ opname, availableItems }: Props) {
 
     const availableById = useMemo(
         () => new Map(availableItems.map((item) => [String(item.id), item])),
+        [availableItems],
+    );
+
+    const availableItemSearchOptions = useMemo(
+        () =>
+            availableItems.map((item) => ({
+                value: String(item.id),
+                label: `${item.sku} — ${item.name}`,
+                description: `Stok sistem: ${formatQty(item.stock_qty)} ${item.unit?.code ?? ''}`,
+                keywords: `${item.sku} ${item.name}`,
+            })),
         [availableItems],
     );
 
@@ -226,8 +230,6 @@ export default function StockOpnameShow({ opname, availableItems }: Props) {
             <Head title={`Stock Opname ${opname.number}`} />
 
             <PageContainer>
-                <TransactionTabs active="opnames" />
-
                 <PageHeader
                     title={`Stock Opname ${opname.number}`}
                     description={`Dibuat pada ${formatDateTime(opname.created_at)} oleh ${opname.user?.name ?? 'Sistem'}.`}
@@ -474,39 +476,21 @@ export default function StockOpnameShow({ opname, availableItems }: Props) {
                                             className="grid grid-cols-1 items-start gap-2.5 rounded-lg border border-border bg-muted/30 p-3 sm:grid-cols-[2fr_120px_140px_110px_auto]"
                                         >
                                             <div>
-                                                <Select
-                                                    value={
-                                                        line.item_id ||
-                                                        undefined
-                                                    }
+                                                <SearchableSelect
+                                                    value={line.item_id}
                                                     onValueChange={(value) =>
                                                         handleSelectItem(
                                                             lineIndex,
                                                             value,
                                                         )
                                                     }
-                                                >
-                                                    <SelectTrigger className="h-9 w-full bg-background text-xs">
-                                                        <SelectValue placeholder="Pilih barang" />
-                                                    </SelectTrigger>
-                                                    <SelectContent>
-                                                        {availableItems.map(
-                                                            (item) => (
-                                                                <SelectItem
-                                                                    key={
-                                                                        item.id
-                                                                    }
-                                                                    value={String(
-                                                                        item.id,
-                                                                    )}
-                                                                >
-                                                                    {item.sku} —{' '}
-                                                                    {item.name}
-                                                                </SelectItem>
-                                                            ),
-                                                        )}
-                                                    </SelectContent>
-                                                </Select>
+                                                    options={
+                                                        availableItemSearchOptions
+                                                    }
+                                                    placeholder="Cari SKU atau nama barang..."
+                                                    emptyText="Barang tidak ditemukan."
+                                                    inputClassName="h-9 bg-background text-xs"
+                                                />
                                                 <InputError
                                                     message={
                                                         formErrors[

@@ -3,7 +3,9 @@ import {
     ArrowLeftRight,
     Box,
     Building2,
+    ClipboardCheck,
     FileChartColumn,
+    History,
     LayoutGrid,
     Ruler,
     Settings,
@@ -33,6 +35,8 @@ import { index as itemsIndex } from '@/routes/master/items';
 import { index as suppliersIndex } from '@/routes/master/suppliers';
 import { index as unitsIndex } from '@/routes/master/units';
 import { edit as editProfile } from '@/routes/profile';
+import { index as movementsIndex } from '@/routes/transactions/movements';
+import { index as opnamesIndex } from '@/routes/transactions/opnames';
 import { index as receiptsIndex } from '@/routes/transactions/receipts';
 import { index as usersIndex } from '@/routes/users';
 import type { NavItem } from '@/types';
@@ -107,22 +111,22 @@ export function AppSidebar({
             href: dashboard(),
             icon: LayoutGrid,
         },
-        ...(canViewItems
-            ? [
-                  {
-                      title: 'Inventaris',
-                      href: itemsIndex(),
-                      icon: Box,
-                      badge: resolvedInventoryCount,
-                  },
-              ]
-            : []),
         ...(canViewTransactions
             ? [
                   {
                       title: 'Barang masuk / keluar',
                       href: receiptsIndex(),
                       icon: ArrowLeftRight,
+                  },
+                  {
+                      title: 'Stok',
+                      href: movementsIndex(),
+                      icon: History,
+                  },
+                  {
+                      title: 'Stock opname',
+                      href: opnamesIndex(),
+                      icon: ClipboardCheck,
                   },
               ]
             : []),
@@ -151,6 +155,16 @@ export function AppSidebar({
     ];
 
     const masterDataItems: NavItem[] = masterNavItems ?? [
+        ...(canViewItems
+            ? [
+                  {
+                      title: 'Barang',
+                      href: itemsIndex(),
+                      icon: Box,
+                      badge: resolvedInventoryCount,
+                  },
+              ]
+            : []),
         ...(canViewCategories
             ? [
                   {
@@ -215,7 +229,10 @@ export function AppSidebar({
         }
 
         if (targetUrl === toUrl(receiptsIndex())) {
-            return isCurrentOrParentUrl('/transactions');
+            return (
+                isCurrentOrParentUrl('/transactions/receipts') ||
+                isCurrentOrParentUrl('/transactions/issues')
+            );
         }
 
         if (targetUrl === toUrl(dashboard())) {
@@ -349,7 +366,7 @@ export function AppSidebar({
                 </div>
             </SidebarHeader>
 
-            <SidebarContent className="px-3 py-2 group-data-[collapsible=icon]:px-2">
+            <SidebarContent className="sidebar-scroll px-3 py-2 group-data-[collapsible=icon]:px-2">
                 <SidebarGroup className="p-0">
                     <SidebarGroupLabel className="mb-1 h-auto px-3 pt-2 pb-1 text-[10.5px] font-semibold tracking-[0.09em] text-[#66758A] uppercase">
                         WORKSPACE

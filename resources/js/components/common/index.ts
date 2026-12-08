@@ -1,6 +1,9 @@
 export { ConfirmDialog } from './confirm-dialog';
 export type { ConfirmDialogProps } from './confirm-dialog';
 
+export { CurrencyInput } from './currency-input';
+export type { CurrencyInputProps } from './currency-input';
+
 export { DataTable } from './data-table';
 export type {
     DataTableColumn,
@@ -38,6 +41,12 @@ export type {
     LaravelPaginator,
     PaginationProps,
 } from './pagination';
+
+export { SearchableSelect } from './searchable-select';
+export type {
+    SearchableSelectOption,
+    SearchableSelectProps,
+} from './searchable-select';
 
 export { SectionCard } from './section-card';
 export type { SectionCardProps } from './section-card';

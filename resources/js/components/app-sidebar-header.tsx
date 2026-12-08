@@ -40,7 +40,9 @@ function formatUserRole(role?: string): string {
     }
 
     const labels: Record<string, string> = {
+        developer: 'Developer',
         admin: 'Administrator',
+        staff: 'Staff Gudang',
         gudang: 'Staf Gudang',
         pimpinan: 'Pimpinan',
     };

@@ -7,6 +7,7 @@ export type SectionCardProps = {
     actions?: ReactNode;
     footer?: ReactNode;
     noPadding?: boolean;
+    compact?: boolean;
     children: ReactNode;
     className?: string;
     contentClassName?: string;
@@ -18,6 +19,7 @@ export function SectionCard({
     actions,
     footer,
     noPadding = false,
+    compact = false,
     children,
     className,
     contentClassName,
@@ -27,15 +29,25 @@ export function SectionCard({
     return (
         <section
             className={cn(
-                'overflow-hidden rounded-xl border border-border bg-card text-card-foreground',
+                'rounded-xl border border-border bg-card text-card-foreground',
                 className,
             )}
         >
             {hasHeader && (
-                <div className="flex flex-col gap-2 border-b border-border px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+                <div
+                    className={cn(
+                        'flex flex-col gap-1.5 border-b border-border sm:flex-row sm:items-center sm:justify-between',
+                        compact ? 'px-4 py-2.5' : 'px-4 py-3.5 sm:px-5',
+                    )}
+                >
                     <div className="min-w-0">
                         {title && (
-                            <h2 className="text-[15px] font-semibold tracking-tight text-slate-900 dark:text-slate-100">
+                            <h2
+                                className={cn(
+                                    'font-semibold tracking-tight text-slate-900 dark:text-slate-100',
+                                    compact ? 'text-sm' : 'text-[15px]',
+                                )}
+                            >
                                 {title}
                             </h2>
                         )}
@@ -53,12 +65,22 @@ export function SectionCard({
                 </div>
             )}
 
-            <div className={cn(!noPadding && 'p-4 sm:p-5', contentClassName)}>
+            <div
+                className={cn(
+                    !noPadding && (compact ? 'p-3.5 sm:p-4' : 'p-4 sm:p-5'),
+                    contentClassName,
+                )}
+            >
                 {children}
             </div>
 
             {footer && (
-                <div className="border-t border-border bg-slate-50/40 px-4 py-3 sm:px-5 dark:bg-slate-900/30">
+                <div
+                    className={cn(
+                        'rounded-b-xl border-t border-border bg-slate-50/40 dark:bg-slate-900/30',
+                        compact ? 'px-4 py-2.5' : 'px-4 py-3 sm:px-5',
+                    )}
+                >
                     {footer}
                 </div>
             )}

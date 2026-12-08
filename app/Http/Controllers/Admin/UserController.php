@@ -18,7 +18,7 @@ class UserController extends Controller
     /**
      * @var list<string>
      */
-    private const array LEGACY_ENUM_ROLES = ['admin', 'gudang', 'pimpinan'];
+    private const array LEGACY_ENUM_ROLES = ['developer', 'admin', 'staff', 'gudang', 'pimpinan'];
 
     public function index(Request $request): Response
     {
@@ -86,6 +86,7 @@ class UserController extends Controller
             $user = new User;
             $user->forceFill([
                 'name' => $validated['name'],
+                'username' => $validated['username'],
                 'email' => $validated['email'],
                 'password' => $validated['password'],
                 'role' => $this->resolveLegacyRole($validated['role']),
@@ -131,6 +132,7 @@ class UserController extends Controller
         DB::transaction(function () use ($user, $validated): void {
             $attributes = [
                 'name' => $validated['name'],
+                'username' => $validated['username'],
                 'email' => $validated['email'],
                 'role' => $this->resolveLegacyRole($validated['role']),
                 'email_verified_at' => $validated['email_verified']

@@ -71,15 +71,6 @@ class GoodsReceiptController extends Controller
             ->selectRaw('COALESCE(SUM(goods_receipt_items.qty), 0) as month_qty')
             ->first();
 
-        $activeItems = Item::query()
-            ->active()
-            ->with([
-                'unit:id,code,name',
-                'conversions' => fn ($query) => $query->with('unit:id,code,name')->orderBy('id'),
-            ])
-            ->orderBy('name')
-            ->get(['id', 'sku', 'name', 'unit_id', 'stock_qty', 'avg_cost']);
-
         return Inertia::render('transactions/receipts/index', [
             'receipts' => $receipts,
             'stats' => [
@@ -89,7 +80,6 @@ class GoodsReceiptController extends Controller
                 'month_qty' => $monthValueRow !== null ? (float) $monthValueRow->month_qty : 0.0,
             ],
             'suppliers' => Supplier::query()->orderBy('name')->get(['id', 'name']),
-            'items' => $activeItems,
             'filters' => [
                 'search' => $search,
                 'supplier_id' => $supplierId,
@@ -99,6 +89,23 @@ class GoodsReceiptController extends Controller
                 'sort_direction' => $sortDirection,
                 'per_page' => $perPage,
             ],
+        ]);
+    }
+
+    public function create(): Response
+    {
+        $activeItems = Item::query()
+            ->active()
+            ->with([
+                'unit:id,code,name',
+                'conversions' => fn ($query) => $query->with('unit:id,code,name')->orderBy('id'),
+            ])
+            ->orderBy('name')
+            ->get(['id', 'sku', 'name', 'unit_id', 'stock_qty', 'avg_cost']);
+
+        return Inertia::render('transactions/receipts/create', [
+            'suppliers' => Supplier::query()->orderBy('name')->get(['id', 'name']),
+            'items' => $activeItems,
         ]);
     }
 

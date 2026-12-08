@@ -71,7 +71,8 @@ function NeonboxBrandMark({ className = 'size-5' }: { className?: string }) {
 
 export default function Login({ status, canResetPassword }: Props) {
     const { name } = usePage().props;
-    const brandName = name && name !== 'Laravel' ? name : 'CV Multi Karya Sukses';
+    const brandName =
+        name && name !== 'Laravel' ? name : 'CV Multi Karya Sukses';
 
     return (
         <>
@@ -107,8 +108,8 @@ export default function Login({ status, canResetPassword }: Props) {
                                 Masuk ke Akun
                             </CardTitle>
                             <CardDescription className="text-xs">
-                                Gunakan email dan kata sandi karyawan yang
-                                terdaftar.
+                                Gunakan username atau nama karyawan dan kata
+                                sandi yang terdaftar.
                             </CardDescription>
                         </CardHeader>
 
@@ -127,22 +128,22 @@ export default function Login({ status, canResetPassword }: Props) {
                                 {({ processing, errors }) => (
                                     <>
                                         <div className="grid gap-1.5">
-                                            <Label htmlFor="email">
-                                                Alamat Email
+                                            <Label htmlFor="username">
+                                                Username / Nama
                                             </Label>
                                             <Input
-                                                id="email"
-                                                type="email"
-                                                name="email"
+                                                id="username"
+                                                type="text"
+                                                name="username"
                                                 required
                                                 autoFocus
                                                 tabIndex={1}
-                                                autoComplete="email"
-                                                placeholder="nama@perusahaan.co.id"
+                                                autoComplete="username"
+                                                placeholder="contoh: developer, admin, staff"
                                                 className="h-9"
                                             />
                                             <InputError
-                                                message={errors.email}
+                                                message={errors.username}
                                             />
                                         </div>
 

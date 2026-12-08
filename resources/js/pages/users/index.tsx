@@ -60,6 +60,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
+import { usePermission } from '@/hooks/use-permission';
 import { index as rolesIndex } from '@/routes/roles';
 import { destroy, index, store, update } from '@/routes/users';
 import type { ManagedUserRecord, RoleRecord, UserStats } from '@/types';
@@ -85,7 +86,9 @@ const VERIFIED_OPTIONS = [
 
 function formatRoleLabel(roleName: string): string {
     const labels: Record<string, string> = {
+        developer: 'Developer',
         admin: 'Admin',
+        staff: 'Staff',
         gudang: 'Gudang',
         pimpinan: 'Pimpinan',
     };
@@ -101,8 +104,11 @@ function formatRoleLabel(roleName: string): string {
 
 function getRoleBadgeVariant(roleName: string): StatusBadgeVariant {
     switch (roleName) {
+        case 'developer':
+            return 'warning';
         case 'admin':
             return 'brand';
+        case 'staff':
         case 'gudang':
             return 'info';
         case 'pimpinan':
@@ -131,13 +137,10 @@ function formatDate(dateString: string): string {
 
 export default function UsersIndex({ users, roles, stats, filters }: Props) {
     const { auth } = usePage().props;
+    const { can } = usePermission();
     const currentUserId = auth?.user?.id;
-    const userRoles = auth?.roles ?? [];
-    const userPermissions = auth?.permissions ?? [];
-    const canManageUsers =
-        userRoles.includes('admin') || userPermissions.includes('users.manage');
-    const canManageRoles =
-        userRoles.includes('admin') || userPermissions.includes('roles.manage');
+    const canManageUsers = can('users.manage');
+    const canManageRoles = can('roles.manage');
 
     const [dialogOpen, setDialogOpen] = useState(false);
     const [editingUser, setEditingUser] = useState<ManagedUserRecord | null>(
@@ -150,8 +153,9 @@ export default function UsersIndex({ users, roles, stats, filters }: Props) {
 
     const form = useForm({
         name: '',
+        username: '',
         email: '',
-        role: roles[0]?.name ?? 'gudang',
+        role: roles[0]?.name ?? 'staff',
         password: '',
         password_confirmation: '',
         email_verified: true,
@@ -220,11 +224,12 @@ export default function UsersIndex({ users, roles, stats, filters }: Props) {
         form.clearErrors();
         form.setData({
             name: '',
+            username: '',
             email: '',
             role:
-                roles.find((role) => role.name === 'gudang')?.name ??
+                roles.find((role) => role.name === 'staff')?.name ??
                 roles[0]?.name ??
-                'gudang',
+                'staff',
             password: '',
             password_confirmation: '',
             email_verified: true,
@@ -237,8 +242,9 @@ export default function UsersIndex({ users, roles, stats, filters }: Props) {
         form.clearErrors();
         form.setData({
             name: user.name,
+            username: user.username ?? '',
             email: user.email,
-            role: user.roles[0]?.name ?? user.role ?? 'gudang',
+            role: user.roles[0]?.name ?? user.role ?? 'staff',
             password: '',
             password_confirmation: '',
             email_verified: Boolean(user.email_verified_at),
@@ -311,7 +317,7 @@ export default function UsersIndex({ users, roles, stats, filters }: Props) {
                                 )}
                             </div>
                             <p className="truncate text-xs text-muted-foreground">
-                                {row.email}
+                                @{row.username} · {row.email}
                             </p>
                         </div>
                     </div>
@@ -354,9 +360,9 @@ export default function UsersIndex({ users, roles, stats, filters }: Props) {
             ? [
                   {
                       key: 'actions',
-                      header: '',
+                      header: 'Aksi',
                       align: 'right' as const,
-                      headerClassName: 'w-12',
+                      headerClassName: 'w-20',
                       cell: (row: ManagedUserRecord) => {
                           const isSelf = row.id === currentUserId;
 
@@ -604,6 +610,29 @@ export default function UsersIndex({ users, roles, stats, filters }: Props) {
                                     maxLength={100}
                                     placeholder="Budi Santoso"
                                     required
+                                />
+                            </FormField>
+
+                            <FormField
+                                label="Username Login"
+                                htmlFor="user-username"
+                                required
+                                hint="Dipakai untuk masuk ke sistem (huruf kecil, angka, titik, strip, underscore)."
+                                error={form.errors.username}
+                            >
+                                <Input
+                                    id="user-username"
+                                    value={form.data.username}
+                                    onChange={(event) =>
+                                        form.setData(
+                                            'username',
+                                            event.target.value.toLowerCase(),
+                                        )
+                                    }
+                                    maxLength={60}
+                                    placeholder="contoh: budi.santoso"
+                                    required
+                                    className="font-mono"
                                 />
                             </FormField>
 

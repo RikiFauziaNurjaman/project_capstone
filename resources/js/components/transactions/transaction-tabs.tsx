@@ -1,17 +1,10 @@
 import { Link } from '@inertiajs/react';
-import {
-    ArrowDownToLine,
-    ArrowUpFromLine,
-    ClipboardCheck,
-    History,
-} from 'lucide-react';
+import { ArrowDownToLine, ArrowUpFromLine } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { index as issuesIndex } from '@/routes/transactions/issues';
-import { index as movementsIndex } from '@/routes/transactions/movements';
-import { index as opnamesIndex } from '@/routes/transactions/opnames';
 import { index as receiptsIndex } from '@/routes/transactions/receipts';
 
-export type TransactionTabKey = 'receipts' | 'issues' | 'movements' | 'opnames';
+export type TransactionTabKey = 'receipts' | 'issues';
 
 const TABS: Array<{
     key: TransactionTabKey;
@@ -31,24 +24,12 @@ const TABS: Array<{
         href: issuesIndex(),
         icon: ArrowUpFromLine,
     },
-    {
-        key: 'movements',
-        label: 'Kartu Stok',
-        href: movementsIndex(),
-        icon: History,
-    },
-    {
-        key: 'opnames',
-        label: 'Stock Opname',
-        href: opnamesIndex(),
-        icon: ClipboardCheck,
-    },
 ];
 
 export function TransactionTabs({ active }: { active: TransactionTabKey }) {
     return (
         <nav
-            aria-label="Navigasi modul transaksi"
+            aria-label="Navigasi barang masuk dan keluar"
             className="flex flex-wrap items-center gap-1.5 border-b border-border pb-3 print:hidden"
         >
             {TABS.map((tab) => {

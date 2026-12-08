@@ -24,6 +24,7 @@ class RolePermissionSeeder extends Seeder
         'master.suppliers.manage',
         'transactions.view',
         'transactions.manage',
+        'transactions.approve',
         'reports.view',
         'users.view',
         'users.manage',
@@ -44,11 +45,13 @@ class RolePermissionSeeder extends Seeder
         // Clear cached permissions explicitly in case DatabaseSeeder uses WithoutModelEvents.
         app(PermissionRegistrar::class)->forgetCachedPermissions();
 
+        $developer = Role::findOrCreate('developer', 'web');
+        $developer->syncPermissions(self::PERMISSIONS);
+
         $admin = Role::findOrCreate('admin', 'web');
         $admin->syncPermissions(self::PERMISSIONS);
 
-        $gudang = Role::findOrCreate('gudang', 'web');
-        $gudang->syncPermissions([
+        $operationalPermissions = [
             'dashboard.view',
             'master.items.view',
             'master.items.manage',
@@ -61,7 +64,13 @@ class RolePermissionSeeder extends Seeder
             'transactions.view',
             'transactions.manage',
             'reports.view',
-        ]);
+        ];
+
+        $staff = Role::findOrCreate('staff', 'web');
+        $staff->syncPermissions($operationalPermissions);
+
+        $gudang = Role::findOrCreate('gudang', 'web');
+        $gudang->syncPermissions($operationalPermissions);
 
         $pimpinan = Role::findOrCreate('pimpinan', 'web');
         $pimpinan->syncPermissions([

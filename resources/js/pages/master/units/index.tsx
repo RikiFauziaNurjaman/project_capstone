@@ -198,9 +198,9 @@ export default function UnitsIndex({ units, filters }: Props) {
             ? [
                   {
                       key: 'actions',
-                      header: '',
+                      header: 'Aksi',
                       align: 'right' as const,
-                      headerClassName: 'w-12',
+                      headerClassName: 'w-20',
                       cell: (row: UnitRecord) => (
                           <DropdownMenu>
                               <DropdownMenuTrigger asChild>

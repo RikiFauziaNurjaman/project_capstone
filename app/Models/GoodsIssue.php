@@ -59,6 +59,14 @@ class GoodsIssue extends Model
     }
 
     /**
+     * @return HasMany<GoodsReturn, $this>
+     */
+    public function returns(): HasMany
+    {
+        return $this->hasMany(GoodsReturn::class);
+    }
+
+    /**
      * @param  Builder<GoodsIssue>  $query
      * @return Builder<GoodsIssue>
      */

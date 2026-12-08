@@ -15,6 +15,7 @@ export type RoleRecord = {
 export type ManagedUserRecord = {
     id: number;
     name: string;
+    username: string;
     email: string;
     role: string;
     email_verified_at: string | null;

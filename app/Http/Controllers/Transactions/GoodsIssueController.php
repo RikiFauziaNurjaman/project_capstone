@@ -64,15 +64,6 @@ class GoodsIssueController extends Controller
             ->selectRaw('COALESCE(SUM(goods_issue_items.qty), 0) as month_qty')
             ->first();
 
-        $activeItems = Item::query()
-            ->active()
-            ->with([
-                'unit:id,code,name',
-                'conversions' => fn ($query) => $query->with('unit:id,code,name')->orderBy('id'),
-            ])
-            ->orderBy('name')
-            ->get(['id', 'sku', 'name', 'unit_id', 'stock_qty', 'avg_cost']);
-
         return Inertia::render('transactions/issues/index', [
             'issues' => $issues,
             'stats' => [
@@ -88,7 +79,6 @@ class GoodsIssueController extends Controller
                 ],
                 GoodsIssuePurpose::cases(),
             ),
-            'items' => $activeItems,
             'filters' => [
                 'search' => $search,
                 'purpose' => $purpose,
@@ -98,6 +88,29 @@ class GoodsIssueController extends Controller
                 'sort_direction' => $sortDirection,
                 'per_page' => $perPage,
             ],
+        ]);
+    }
+
+    public function create(): Response
+    {
+        $activeItems = Item::query()
+            ->active()
+            ->with([
+                'unit:id,code,name',
+                'conversions' => fn ($query) => $query->with('unit:id,code,name')->orderBy('id'),
+            ])
+            ->orderBy('name')
+            ->get(['id', 'sku', 'name', 'unit_id', 'stock_qty', 'avg_cost']);
+
+        return Inertia::render('transactions/issues/create', [
+            'purposes' => array_map(
+                static fn (GoodsIssuePurpose $case): array => [
+                    'value' => $case->value,
+                    'label' => $case->label(),
+                ],
+                GoodsIssuePurpose::cases(),
+            ),
+            'items' => $activeItems,
         ]);
     }
 

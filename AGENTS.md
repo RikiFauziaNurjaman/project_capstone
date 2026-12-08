@@ -84,6 +84,7 @@ Aplikasi ini adalah **aplikasi bisnis/inventori**: utamakan jelas, padat informa
 **Lakukan:**
 - Pakai design token yang ada (`bg-background`, `text-foreground`, `text-muted-foreground`, `bg-card`, `border-border`, `bg-primary`, `text-destructive`, `bg-brand`). Jangan hardcode warna hex/`bg-blue-500` sembarangan.
 - Tipografi dan spacing konsisten dengan halaman yang sudah ada (font `Instrument Sans`, radius dari `--radius`).
+- **Konsistensi kontainer & jarak ke sidebar/header (Wajib)**: seluruh halaman internal (daftar, detail, maupun form terpisah) **wajib** memakai `<PageContainer>` standar tanpa menimpa `maxWidth` menjadi lebih sempit atau mengubah padding luarnya (`p-4 sm:p-6`), agar jarak konten terhadap sidebar dan header selalu sejajar di semua halaman. Jika halaman form perlu lebih padat, atur jarak di **dalam** form (`space-y-3.5`/`space-y-4`, `SectionCard compact`), bukan lebar/padding luar `PageContainer`.
 - Hierarki jelas: satu tombol primary per area, aksi sekunder `variant="outline"`/`ghost`, aksi berbahaya `variant="destructive"`.
 - Tabel rapi: angka rata kanan, status pakai `StatusBadge`, aksi baris di `DropdownMenu`.
 - Selalu sediakan state: loading (skeleton/spinner), kosong (`EmptyState`), dan error.

@@ -11,6 +11,7 @@ import {
     PageContainer,
     PageHeader,
     Pagination,
+    SearchableSelect,
     SearchInput,
     StatusBadge,
 } from '@/components/common';
@@ -37,13 +38,6 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
 import { usePermission } from '@/hooks/use-permission';
 import { destroy, index, store, update } from '@/routes/master/categories';
@@ -60,8 +54,6 @@ type Props = {
         per_page: number;
     };
 };
-
-const NO_PARENT_VALUE = '__none__';
 
 function formatDate(dateString: string): string {
     return new Intl.DateTimeFormat('id-ID', {
@@ -136,6 +128,15 @@ export default function CategoriesIndex({
                     !editingCategory || option.id !== editingCategory.id,
             ),
         [parentOptions, editingCategory],
+    );
+
+    const availableParentSearchOptions = useMemo(
+        () =>
+            availableFormParents.map((option) => ({
+                value: String(option.id),
+                label: option.name,
+            })),
+        [availableFormParents],
     );
 
     const activeFilterChips: ActiveFilterChip[] = [];
@@ -268,9 +269,9 @@ export default function CategoriesIndex({
             ? [
                   {
                       key: 'actions',
-                      header: '',
+                      header: 'Aksi',
                       align: 'right' as const,
-                      headerClassName: 'w-12',
+                      headerClassName: 'w-20',
                       cell: (row: CategoryRecord) => (
                           <DropdownMenu>
                               <DropdownMenuTrigger asChild>
@@ -467,42 +468,20 @@ export default function CategoriesIndex({
                             <FormField
                                 label="Kategori Induk"
                                 htmlFor="category-parent"
-                                hint="Opsional — pilih induk untuk menjadikan sub-kategori."
+                                hint="Opsional — kosongkan untuk kategori utama."
                                 error={form.errors.parent_id}
                             >
-                                <Select
-                                    value={
-                                        form.data.parent_id || NO_PARENT_VALUE
-                                    }
+                                <SearchableSelect
+                                    id="category-parent"
+                                    value={form.data.parent_id}
                                     onValueChange={(value) =>
-                                        form.setData(
-                                            'parent_id',
-                                            value === NO_PARENT_VALUE
-                                                ? ''
-                                                : value,
-                                        )
+                                        form.setData('parent_id', value)
                                     }
-                                >
-                                    <SelectTrigger
-                                        id="category-parent"
-                                        className="w-full"
-                                    >
-                                        <SelectValue placeholder="Tanpa induk (Kategori Utama)" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value={NO_PARENT_VALUE}>
-                                            Tanpa induk (Kategori Utama)
-                                        </SelectItem>
-                                        {availableFormParents.map((option) => (
-                                            <SelectItem
-                                                key={option.id}
-                                                value={String(option.id)}
-                                            >
-                                                {option.name}
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
+                                    options={availableParentSearchOptions}
+                                    minQueryLength={0}
+                                    placeholder="Pilih atau cari kategori induk (opsional)..."
+                                    emptyText="Kategori induk tidak ditemukan."
+                                />
                             </FormField>
                         </div>
 

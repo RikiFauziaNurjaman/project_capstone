@@ -19,6 +19,7 @@ import {
     PageContainer,
     PageHeader,
     Pagination,
+    SearchableSelect,
     SearchInput,
     StatCard,
     StatCardGrid,
@@ -32,7 +33,6 @@ import type {
     StatusBadgeVariant,
 } from '@/components/common';
 import InputError from '@/components/input-error';
-import { TransactionTabs } from '@/components/transactions/transaction-tabs';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -44,13 +44,6 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
 import { usePermission } from '@/hooks/use-permission';
 import { formatDate, formatQty, getTodayIsoDate } from '@/lib/format';
@@ -124,6 +117,17 @@ export default function StockOpnamesIndex({
 
     const itemsById = useMemo(
         () => new Map(items.map((item) => [String(item.id), item])),
+        [items],
+    );
+
+    const itemSearchOptions = useMemo(
+        () =>
+            items.map((item) => ({
+                value: String(item.id),
+                label: `${item.sku} — ${item.name}`,
+                description: `Stok sistem: ${formatQty(item.stock_qty)} ${item.unit?.code ?? ''}`,
+                keywords: `${item.sku} ${item.name}`,
+            })),
         [items],
     );
 
@@ -319,7 +323,7 @@ export default function StockOpnamesIndex({
         },
         {
             key: 'actions',
-            header: '',
+            header: 'Aksi',
             align: 'right',
             headerClassName: 'w-20',
             cell: (row) => (
@@ -343,8 +347,6 @@ export default function StockOpnamesIndex({
             <Head title="Stock Opname" />
 
             <PageContainer>
-                <TransactionTabs active="opnames" />
-
                 <PageHeader
                     title="Stock Opname"
                     description="Bandingkan stok fisik gudang dengan stok sistem, lalu finalisasi untuk menyesuaikan saldo secara tercatat."
@@ -484,7 +486,10 @@ export default function StockOpnamesIndex({
             </PageContainer>
 
             <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-                <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
+                <DialogContent
+                    onInteractOutside={(event) => event.preventDefault()}
+                    className="max-h-[90vh] overflow-y-auto sm:max-w-5xl"
+                >
                     <DialogHeader>
                         <DialogTitle>Buat Draf Stock Opname</DialogTitle>
                         <DialogDescription>
@@ -579,38 +584,20 @@ export default function StockOpnamesIndex({
                                                 >
                                                     Barang
                                                 </Label>
-                                                <Select
-                                                    value={
-                                                        line.item_id ||
-                                                        undefined
-                                                    }
+                                                <SearchableSelect
+                                                    id={`opname-item-${lineIndex}`}
+                                                    value={line.item_id}
                                                     onValueChange={(value) =>
                                                         handleSelectItem(
                                                             lineIndex,
                                                             value,
                                                         )
                                                     }
-                                                >
-                                                    <SelectTrigger
-                                                        id={`opname-item-${lineIndex}`}
-                                                        className="h-9 w-full bg-background text-xs"
-                                                    >
-                                                        <SelectValue placeholder="Pilih barang" />
-                                                    </SelectTrigger>
-                                                    <SelectContent>
-                                                        {items.map((item) => (
-                                                            <SelectItem
-                                                                key={item.id}
-                                                                value={String(
-                                                                    item.id,
-                                                                )}
-                                                            >
-                                                                {item.sku} —{' '}
-                                                                {item.name}
-                                                            </SelectItem>
-                                                        ))}
-                                                    </SelectContent>
-                                                </Select>
+                                                    options={itemSearchOptions}
+                                                    placeholder="Cari SKU atau nama barang..."
+                                                    emptyText="Barang tidak ditemukan."
+                                                    inputClassName="h-9 bg-background text-xs"
+                                                />
                                                 <InputError
                                                     message={
                                                         formErrors[

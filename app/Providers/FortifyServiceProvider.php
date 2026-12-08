@@ -4,8 +4,10 @@ namespace App\Providers;
 
 use App\Actions\Fortify\CreateNewUser;
 use App\Actions\Fortify\ResetUserPassword;
+use App\Models\User;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
@@ -44,6 +46,28 @@ class FortifyServiceProvider extends ServiceProvider
         if (Features::enabled(Features::registration())) {
             Fortify::createUsersUsing(CreateNewUser::class);
         }
+
+        Fortify::authenticateUsing(function (Request $request): ?User {
+            $identifier = trim((string) $request->input(Fortify::username()));
+            $password = (string) $request->input('password');
+
+            if ($identifier === '' || $password === '') {
+                return null;
+            }
+
+            $normalized = Str::lower($identifier);
+
+            $user = User::query()
+                ->whereRaw('LOWER(username) = ?', [$normalized])
+                ->orWhereRaw('LOWER(name) = ?', [$normalized])
+                ->first();
+
+            if ($user !== null && Hash::check($password, $user->password)) {
+                return $user;
+            }
+
+            return null;
+        });
     }
 
     /**

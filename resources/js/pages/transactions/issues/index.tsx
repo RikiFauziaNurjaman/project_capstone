@@ -1,4 +1,4 @@
-import { Head, Link, router, useForm } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import {
     ArrowUpFromLine,
     Calendar,
@@ -6,15 +6,12 @@ import {
     Factory,
     PackageMinus,
     Plus,
-    Trash2,
 } from 'lucide-react';
-import type { FormEvent } from 'react';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback } from 'react';
 import {
     DataTable,
     FilterBar,
     FilterSelect,
-    FormField,
     PageContainer,
     PageHeader,
     Pagination,
@@ -30,61 +27,23 @@ import type {
     SortDirection,
     StatusBadgeVariant,
 } from '@/components/common';
-import InputError from '@/components/input-error';
 import { TransactionTabs } from '@/components/transactions/transaction-tabs';
 import { Button } from '@/components/ui/button';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '@/components/ui/select';
-import { Spinner } from '@/components/ui/spinner';
 import { usePermission } from '@/hooks/use-permission';
-import {
-    formatDate,
-    formatQty,
-    getItemUnitChoices,
-    getTodayIsoDate,
-} from '@/lib/format';
-import { index, show, store } from '@/routes/transactions/issues';
+import { formatDate, formatQty } from '@/lib/format';
+import { create, index, show } from '@/routes/transactions/issues';
 import type {
     EnumOption,
     GoodsIssuePurposeValue,
     GoodsIssueRecord,
     GoodsIssueStats,
-    TransactionItemOption,
 } from '@/types';
-
-type IssueLineForm = {
-    item_id: string;
-    unit_id: string;
-    qty: string;
-};
-
-type IssueFormData = {
-    issued_date: string;
-    purpose: string;
-    job_reference: string;
-    items: IssueLineForm[];
-};
 
 type Props = {
     issues: LaravelPaginator<GoodsIssueRecord>;
     stats: GoodsIssueStats;
     purposes: EnumOption[];
-    items: TransactionItemOption[];
     filters: {
         search: string;
         purpose: string;
@@ -107,39 +66,14 @@ const PURPOSE_META: Record<
     other: { label: 'Lainnya', variant: 'neutral' },
 };
 
-function createEmptyLine(): IssueLineForm {
-    return {
-        item_id: '',
-        unit_id: '',
-        qty: '1',
-    };
-}
-
 export default function GoodsIssuesIndex({
     issues,
     stats,
     purposes,
-    items,
     filters,
 }: Props) {
     const { can } = usePermission();
     const canManage = can('transactions.manage');
-
-    const [dialogOpen, setDialogOpen] = useState(false);
-
-    const form = useForm<IssueFormData>({
-        issued_date: getTodayIsoDate(),
-        purpose: 'production',
-        job_reference: '',
-        items: [createEmptyLine()],
-    });
-
-    const formErrors = form.errors as Record<string, string | undefined>;
-
-    const itemsById = useMemo(
-        () => new Map(items.map((item) => [String(item.id), item])),
-        [items],
-    );
 
     const applyQuery = useCallback(
         (overrides: Record<string, string | number | undefined>) => {
@@ -169,71 +103,6 @@ export default function GoodsIssuesIndex({
         },
         [filters],
     );
-
-    const openCreateDialog = () => {
-        form.clearErrors();
-        form.setData({
-            issued_date: getTodayIsoDate(),
-            purpose: 'production',
-            job_reference: '',
-            items: [createEmptyLine()],
-        });
-        setDialogOpen(true);
-    };
-
-    const addLine = () => {
-        form.setData('items', [...form.data.items, createEmptyLine()]);
-    };
-
-    const removeLine = (lineIndex: number) => {
-        if (form.data.items.length <= 1) {
-            return;
-        }
-
-        form.setData(
-            'items',
-            form.data.items.filter((_, indexItem) => indexItem !== lineIndex),
-        );
-    };
-
-    const handleSelectItem = (lineIndex: number, itemId: string) => {
-        const selected = itemsById.get(itemId);
-        const nextLines = form.data.items.map((line, indexItem) =>
-            indexItem === lineIndex
-                ? {
-                      ...line,
-                      item_id: itemId,
-                      unit_id: selected ? String(selected.unit_id) : '',
-                  }
-                : line,
-        );
-
-        form.setData('items', nextLines);
-    };
-
-    const updateLineField = (
-        lineIndex: number,
-        field: 'unit_id' | 'qty',
-        value: string,
-    ) => {
-        const nextLines = form.data.items.map((line, indexItem) =>
-            indexItem === lineIndex ? { ...line, [field]: value } : line,
-        );
-
-        form.setData('items', nextLines);
-    };
-
-    const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
-        event.preventDefault();
-
-        form.post(store.url(), {
-            preserveScroll: true,
-            onSuccess: () => {
-                setDialogOpen(false);
-                form.reset();
-            },
-        });
-    };
 
     const activeFilterChips: ActiveFilterChip[] = [];
     if (filters.purpose) {
@@ -346,7 +215,7 @@ export default function GoodsIssuesIndex({
         },
         {
             key: 'actions',
-            header: '',
+            header: 'Aksi',
             align: 'right',
             headerClassName: 'w-20',
             cell: (row) => (
@@ -379,13 +248,14 @@ export default function GoodsIssuesIndex({
                     actions={
                         canManage ? (
                             <Button
-                                type="button"
+                                asChild
                                 size="sm"
-                                onClick={openCreateDialog}
-                                className="h-9 cursor-pointer bg-brand text-white hover:bg-[#e0651f]"
+                                className="h-9 bg-brand text-white hover:bg-[#e0651f]"
                             >
-                                <Plus className="size-4" />
-                                Catat Barang Keluar
+                                <Link href={create()}>
+                                    <Plus className="size-4" />
+                                    Catat Barang Keluar
+                                </Link>
                             </Button>
                         ) : undefined
                     }
@@ -529,399 +399,19 @@ export default function GoodsIssuesIndex({
                             </Button>
                         ) : canManage ? (
                             <Button
-                                type="button"
+                                asChild
                                 size="sm"
-                                onClick={openCreateDialog}
-                                className="cursor-pointer bg-brand text-white hover:bg-[#e0651f]"
+                                className="bg-brand text-white hover:bg-[#e0651f]"
                             >
-                                <Plus className="size-4" />
-                                Catat Barang Keluar Pertama
+                                <Link href={create()}>
+                                    <Plus className="size-4" />
+                                    Catat Barang Keluar Pertama
+                                </Link>
                             </Button>
                         ) : undefined,
                     }}
                 />
             </PageContainer>
-
-            <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-                <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
-                    <DialogHeader>
-                        <DialogTitle>Catat Pengeluaran Barang</DialogTitle>
-                        <DialogDescription>
-                            Stok akan dikurangi secara otomatis dan transaksi
-                            ditolak jika jumlah melebihi stok tersedia.
-                        </DialogDescription>
-                    </DialogHeader>
-
-                    <form onSubmit={handleSubmit} className="space-y-5">
-                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                            <FormField
-                                label="Tanggal Keluar"
-                                htmlFor="issue-date"
-                                required
-                                error={formErrors.issued_date}
-                            >
-                                <Input
-                                    id="issue-date"
-                                    type="date"
-                                    value={form.data.issued_date}
-                                    onChange={(event) =>
-                                        form.setData(
-                                            'issued_date',
-                                            event.target.value,
-                                        )
-                                    }
-                                    required
-                                />
-                            </FormField>
-
-                            <FormField
-                                label="Tujuan Pengeluaran"
-                                htmlFor="issue-purpose"
-                                required
-                                error={formErrors.purpose}
-                            >
-                                <Select
-                                    value={form.data.purpose}
-                                    onValueChange={(value) =>
-                                        form.setData('purpose', value)
-                                    }
-                                >
-                                    <SelectTrigger
-                                        id="issue-purpose"
-                                        className="w-full"
-                                    >
-                                        <SelectValue placeholder="Pilih tujuan" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        {purposes.map((purpose) => (
-                                            <SelectItem
-                                                key={purpose.value}
-                                                value={purpose.value}
-                                            >
-                                                {purpose.label}
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
-                            </FormField>
-
-                            <FormField
-                                label="Referensi Proyek / SPK"
-                                htmlFor="issue-job-ref"
-                                error={formErrors.job_reference}
-                            >
-                                <Input
-                                    id="issue-job-ref"
-                                    value={form.data.job_reference}
-                                    onChange={(event) =>
-                                        form.setData(
-                                            'job_reference',
-                                            event.target.value,
-                                        )
-                                    }
-                                    placeholder="Opsional, mis. SPK-Neonbox-012"
-                                />
-                            </FormField>
-                        </div>
-
-                        <div className="space-y-3 border-t border-border pt-4">
-                            <div className="flex items-center justify-between gap-2">
-                                <div>
-                                    <h3 className="text-sm font-semibold text-foreground">
-                                        Daftar Barang Dikeluarkan
-                                    </h3>
-                                    <p className="text-xs text-muted-foreground">
-                                        Pastikan jumlah tidak melebihi stok
-                                        tersedia saat ini.
-                                    </p>
-                                </div>
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="sm"
-                                    onClick={addLine}
-                                    className="h-8 cursor-pointer text-xs"
-                                >
-                                    <Plus className="size-3.5" />
-                                    Tambah Baris
-                                </Button>
-                            </div>
-
-                            <InputError message={formErrors.items} />
-
-                            <div className="space-y-3">
-                                {form.data.items.map((line, lineIndex) => {
-                                    const selectedItem = itemsById.get(
-                                        line.item_id,
-                                    );
-                                    const unitChoices =
-                                        getItemUnitChoices(selectedItem);
-                                    const selectedUnit = unitChoices.find(
-                                        (choice) =>
-                                            String(choice.unit_id) ===
-                                            line.unit_id,
-                                    );
-                                    const factor = selectedUnit?.factor ?? 1;
-                                    const baseQty =
-                                        (Number(line.qty) || 0) * factor;
-                                    const availableQty = Number(
-                                        selectedItem?.stock_qty ?? 0,
-                                    );
-                                    const exceedsStock =
-                                        Boolean(selectedItem) &&
-                                        baseQty > availableQty;
-
-                                    return (
-                                        <div
-                                            key={lineIndex}
-                                            className="space-y-2 rounded-lg border border-border bg-muted/30 p-3"
-                                        >
-                                            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-[2fr_1fr_0.9fr_auto]">
-                                                <div>
-                                                    <Label
-                                                        htmlFor={`issue-item-${lineIndex}`}
-                                                        className="mb-1 block text-xs"
-                                                    >
-                                                        Barang
-                                                    </Label>
-                                                    <Select
-                                                        value={
-                                                            line.item_id ||
-                                                            undefined
-                                                        }
-                                                        onValueChange={(
-                                                            value,
-                                                        ) =>
-                                                            handleSelectItem(
-                                                                lineIndex,
-                                                                value,
-                                                            )
-                                                        }
-                                                    >
-                                                        <SelectTrigger
-                                                            id={`issue-item-${lineIndex}`}
-                                                            className="h-9 w-full bg-background text-xs"
-                                                        >
-                                                            <SelectValue placeholder="Pilih barang" />
-                                                        </SelectTrigger>
-                                                        <SelectContent>
-                                                            {items.map(
-                                                                (item) => (
-                                                                    <SelectItem
-                                                                        key={
-                                                                            item.id
-                                                                        }
-                                                                        value={String(
-                                                                            item.id,
-                                                                        )}
-                                                                    >
-                                                                        {
-                                                                            item.sku
-                                                                        }{' '}
-                                                                        —{' '}
-                                                                        {
-                                                                            item.name
-                                                                        }{' '}
-                                                                        (Stok:{' '}
-                                                                        {formatQty(
-                                                                            item.stock_qty,
-                                                                        )}{' '}
-                                                                        {item
-                                                                            .unit
-                                                                            ?.code ??
-                                                                            ''}
-                                                                        )
-                                                                    </SelectItem>
-                                                                ),
-                                                            )}
-                                                        </SelectContent>
-                                                    </Select>
-                                                    <InputError
-                                                        message={
-                                                            formErrors[
-                                                                `items.${lineIndex}.item_id`
-                                                            ]
-                                                        }
-                                                        className="mt-1 text-xs"
-                                                    />
-                                                </div>
-
-                                                <div>
-                                                    <Label
-                                                        htmlFor={`issue-unit-${lineIndex}`}
-                                                        className="mb-1 block text-xs"
-                                                    >
-                                                        Satuan
-                                                    </Label>
-                                                    <Select
-                                                        value={
-                                                            line.unit_id ||
-                                                            undefined
-                                                        }
-                                                        onValueChange={(
-                                                            value,
-                                                        ) =>
-                                                            updateLineField(
-                                                                lineIndex,
-                                                                'unit_id',
-                                                                value,
-                                                            )
-                                                        }
-                                                        disabled={!selectedItem}
-                                                    >
-                                                        <SelectTrigger
-                                                            id={`issue-unit-${lineIndex}`}
-                                                            className="h-9 w-full bg-background text-xs"
-                                                        >
-                                                            <SelectValue placeholder="Satuan" />
-                                                        </SelectTrigger>
-                                                        <SelectContent>
-                                                            {unitChoices.map(
-                                                                (choice) => (
-                                                                    <SelectItem
-                                                                        key={
-                                                                            choice.unit_id
-                                                                        }
-                                                                        value={String(
-                                                                            choice.unit_id,
-                                                                        )}
-                                                                    >
-                                                                        {
-                                                                            choice.code
-                                                                        }
-                                                                        {!choice.isBase &&
-                                                                            ` (×${formatQty(choice.factor)})`}
-                                                                    </SelectItem>
-                                                                ),
-                                                            )}
-                                                        </SelectContent>
-                                                    </Select>
-                                                    <InputError
-                                                        message={
-                                                            formErrors[
-                                                                `items.${lineIndex}.unit_id`
-                                                            ]
-                                                        }
-                                                        className="mt-1 text-xs"
-                                                    />
-                                                </div>
-
-                                                <div>
-                                                    <Label
-                                                        htmlFor={`issue-qty-${lineIndex}`}
-                                                        className="mb-1 block text-xs"
-                                                    >
-                                                        Jumlah
-                                                    </Label>
-                                                    <Input
-                                                        id={`issue-qty-${lineIndex}`}
-                                                        type="number"
-                                                        step="any"
-                                                        min="0.001"
-                                                        value={line.qty}
-                                                        onChange={(event) =>
-                                                            updateLineField(
-                                                                lineIndex,
-                                                                'qty',
-                                                                event.target
-                                                                    .value,
-                                                            )
-                                                        }
-                                                        required
-                                                        className="h-9 bg-background text-xs tabular-nums"
-                                                    />
-                                                    <InputError
-                                                        message={
-                                                            formErrors[
-                                                                `items.${lineIndex}.qty`
-                                                            ]
-                                                        }
-                                                        className="mt-1 text-xs"
-                                                    />
-                                                </div>
-
-                                                <div className="flex items-end">
-                                                    <Button
-                                                        type="button"
-                                                        variant="ghost"
-                                                        size="icon"
-                                                        onClick={() =>
-                                                            removeLine(
-                                                                lineIndex,
-                                                            )
-                                                        }
-                                                        disabled={
-                                                            form.data.items
-                                                                .length <= 1
-                                                        }
-                                                        aria-label="Hapus baris barang"
-                                                        className="size-9 cursor-pointer text-muted-foreground hover:text-destructive"
-                                                    >
-                                                        <Trash2 className="size-4" />
-                                                    </Button>
-                                                </div>
-                                            </div>
-
-                                            {selectedItem && (
-                                                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                                                    <span className="text-muted-foreground">
-                                                        Keluar dari stok:{' '}
-                                                        <strong className="font-medium text-foreground tabular-nums">
-                                                            {formatQty(baseQty)}{' '}
-                                                            {
-                                                                selectedItem
-                                                                    .unit?.code
-                                                            }
-                                                        </strong>
-                                                    </span>
-                                                    <span
-                                                        className={
-                                                            exceedsStock
-                                                                ? 'font-semibold text-destructive tabular-nums'
-                                                                : 'text-muted-foreground tabular-nums'
-                                                        }
-                                                    >
-                                                        Stok tersedia:{' '}
-                                                        {formatQty(
-                                                            availableQty,
-                                                        )}{' '}
-                                                        {
-                                                            selectedItem.unit
-                                                                ?.code
-                                                        }
-                                                        {exceedsStock &&
-                                                            ' (tidak mencukupi)'}
-                                                    </span>
-                                                </div>
-                                            )}
-                                        </div>
-                                    );
-                                })}
-                            </div>
-                        </div>
-
-                        <DialogFooter className="gap-2 border-t border-border pt-4">
-                            <Button
-                                type="button"
-                                variant="outline"
-                                onClick={() => setDialogOpen(false)}
-                                disabled={form.processing}
-                                className="cursor-pointer"
-                            >
-                                Batal
-                            </Button>
-                            <Button
-                                type="submit"
-                                disabled={form.processing}
-                                className="cursor-pointer bg-brand text-white hover:bg-[#e0651f]"
-                            >
-                                {form.processing && <Spinner />}
-                                Simpan Pengeluaran
-                            </Button>
-                        </DialogFooter>
-                    </form>
-                </DialogContent>
-            </Dialog>
         </>
     );
 }

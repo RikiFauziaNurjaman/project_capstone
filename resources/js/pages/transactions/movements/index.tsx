@@ -24,7 +24,6 @@ import type {
     LaravelPaginator,
     StatusBadgeVariant,
 } from '@/components/common';
-import { TransactionTabs } from '@/components/transactions/transaction-tabs';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -292,11 +291,9 @@ export default function StockMovementsIndex({
             <Head title="Kartu Stok & Mutasi" />
 
             <PageContainer>
-                <TransactionTabs active="movements" />
-
                 <PageHeader
-                    title="Kartu Stok & Riwayat Mutasi"
-                    description="Buku besar seluruh pergerakan stok masuk, keluar, stok awal, dan penyesuaian opname."
+                    title="Stok & Kartu Mutasi"
+                    description="Pantau buku besar seluruh pergerakan stok masuk, keluar, stok awal, dan penyesuaian opname."
                     badge={stats.total_count}
                 />
 
@@ -447,5 +444,5 @@ export default function StockMovementsIndex({
 }
 
 StockMovementsIndex.layout = {
-    breadcrumbs: [{ title: 'Kartu Stok', href: index() }],
+    breadcrumbs: [{ title: 'Stok', href: index() }],
 };

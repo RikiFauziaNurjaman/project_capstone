@@ -20,10 +20,16 @@ Route::middleware(['auth', 'verified'])
         foreach ($resources as $resource => $controller) {
             Route::resource($resource, $controller)
                 ->only(['index'])
-                ->middleware("role_or_permission:admin|master.{$resource}.view|master.{$resource}.manage");
+                ->middleware("role_or_permission:developer|admin|master.{$resource}.view|master.{$resource}.manage");
 
             Route::resource($resource, $controller)
                 ->only(['store', 'update', 'destroy'])
-                ->middleware("role_or_permission:admin|master.{$resource}.manage");
+                ->middleware("role_or_permission:developer|admin|master.{$resource}.manage");
         }
+
+        Route::middleware('role_or_permission:developer|admin|master.items.manage')->group(function () {
+            Route::get('items/create', [ItemController::class, 'create'])->name('items.create');
+            Route::get('items/{item}/edit', [ItemController::class, 'edit'])->name('items.edit');
+            Route::put('items/{item}/conversions', [ItemController::class, 'updateConversions'])->name('items.conversions.update');
+        });
     });

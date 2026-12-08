@@ -4,7 +4,10 @@ export function usePermission() {
     const { auth } = usePage().props;
     const roles = auth?.roles ?? [];
     const permissions = auth?.permissions ?? [];
-    const isAdmin = roles.includes('admin') || auth?.user?.role === 'admin';
+    const isDeveloper =
+        roles.includes('developer') || auth?.user?.role === 'developer';
+    const isAdmin =
+        isDeveloper || roles.includes('admin') || auth?.user?.role === 'admin';
 
     const hasRole = (role: string): boolean => roles.includes(role);
 
@@ -18,6 +21,7 @@ export function usePermission() {
         );
 
     return {
+        isDeveloper,
         isAdmin,
         roles,
         permissions,
