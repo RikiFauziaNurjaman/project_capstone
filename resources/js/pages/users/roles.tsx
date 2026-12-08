@@ -197,7 +197,7 @@ export default function RolesIndex({ roles, permissions, coreRoles }: Props) {
         event.preventDefault();
 
         if (editingRole) {
-            form.put(update.url(String(editingRole.id)), {
+            form.put(update.url(editingRole.id), {
                 preserveScroll: true,
                 onSuccess: () => {
                     setDialogOpen(false);
@@ -224,7 +224,7 @@ export default function RolesIndex({ roles, permissions, coreRoles }: Props) {
         }
 
         setDeleting(true);
-        router.delete(destroy.url(String(roleToDelete.id)), {
+        router.delete(destroy.url(roleToDelete.id), {
             preserveScroll: true,
             onFinish: () => {
                 setDeleting(false);

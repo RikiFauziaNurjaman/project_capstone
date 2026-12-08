@@ -2,6 +2,7 @@ import { Head, Link, router, useForm } from '@inertiajs/react';
 import {
     AlertTriangle,
     Box,
+    History,
     MoreHorizontal,
     PackageCheck,
     PackageX,
@@ -61,9 +62,11 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
+import { usePermission } from '@/hooks/use-permission';
 import { index as categoriesIndex } from '@/routes/master/categories';
 import { destroy, index, store, update } from '@/routes/master/items';
 import { index as unitsIndex } from '@/routes/master/units';
+import { index as movementsIndex } from '@/routes/transactions/movements';
 import type {
     CategoryOption,
     ItemRecord,
@@ -189,8 +192,22 @@ export default function ItemsIndex({
     units,
     filters,
 }: Props) {
+    const { can, canAny } = usePermission();
+    const canManage = can('master.items.manage');
+    const canViewTransactions = canAny([
+        'transactions.view',
+        'transactions.manage',
+    ]);
+
     const [dialogOpen, setDialogOpen] = useState(false);
     const [editingItem, setEditingItem] = useState<ItemRecord | null>(null);
+    const editingHasTransactions = Boolean(
+        editingItem &&
+        (editingItem.has_receipts ||
+            editingItem.has_issues ||
+            editingItem.has_opnames ||
+            editingItem.has_non_initial_movements),
+    );
     const [itemToDelete, setItemToDelete] = useState<ItemRecord | null>(null);
     const [deleting, setDeleting] = useState(false);
 
@@ -518,45 +535,75 @@ export default function ItemsIndex({
                 );
             },
         },
-        {
-            key: 'actions',
-            header: '',
-            align: 'right',
-            headerClassName: 'w-12',
-            cell: (row) => (
-                <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                        <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            aria-label={`Aksi untuk ${row.name}`}
-                            className="size-8 cursor-pointer text-slate-500 hover:text-slate-900"
-                        >
-                            <MoreHorizontal className="size-4" />
-                        </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="w-40">
-                        <DropdownMenuItem
-                            onClick={() => openEditDialog(row)}
-                            className="cursor-pointer"
-                        >
-                            <Pencil className="size-4" />
-                            Ubah barang
-                        </DropdownMenuItem>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem
-                            variant="destructive"
-                            onClick={() => setItemToDelete(row)}
-                            className="cursor-pointer text-destructive focus:text-destructive"
-                        >
-                            <Trash2 className="size-4" />
-                            Hapus
-                        </DropdownMenuItem>
-                    </DropdownMenuContent>
-                </DropdownMenu>
-            ),
-        },
+        ...(canManage || canViewTransactions
+            ? [
+                  {
+                      key: 'actions',
+                      header: '',
+                      align: 'right' as const,
+                      headerClassName: 'w-12',
+                      cell: (row: ItemRecord) => (
+                          <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                  <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="icon"
+                                      aria-label={`Aksi untuk ${row.name}`}
+                                      className="size-8 cursor-pointer text-slate-500 hover:text-slate-900"
+                                  >
+                                      <MoreHorizontal className="size-4" />
+                                  </Button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end" className="w-48">
+                                  {canViewTransactions && (
+                                      <DropdownMenuItem
+                                          asChild
+                                          className="cursor-pointer"
+                                      >
+                                          <Link
+                                              href={movementsIndex.url({
+                                                  query: { item_id: row.id },
+                                              })}
+                                          >
+                                              <History className="size-4" />
+                                              Riwayat mutasi stok
+                                          </Link>
+                                      </DropdownMenuItem>
+                                  )}
+                                  {canManage && canViewTransactions && (
+                                      <DropdownMenuSeparator />
+                                  )}
+                                  {canManage && (
+                                      <>
+                                          <DropdownMenuItem
+                                              onClick={() =>
+                                                  openEditDialog(row)
+                                              }
+                                              className="cursor-pointer"
+                                          >
+                                              <Pencil className="size-4" />
+                                              Ubah barang
+                                          </DropdownMenuItem>
+                                          <DropdownMenuSeparator />
+                                          <DropdownMenuItem
+                                              variant="destructive"
+                                              onClick={() =>
+                                                  setItemToDelete(row)
+                                              }
+                                              className="cursor-pointer text-destructive focus:text-destructive"
+                                          >
+                                              <Trash2 className="size-4" />
+                                              Hapus
+                                          </DropdownMenuItem>
+                                      </>
+                                  )}
+                              </DropdownMenuContent>
+                          </DropdownMenu>
+                      ),
+                  },
+              ]
+            : []),
     ];
 
     const hasFilters = Boolean(
@@ -579,19 +626,21 @@ export default function ItemsIndex({
                     description="Kelola katalog SKU, satuan dasar, konversi satuan, spesifikasi teknis, dan batas stok minimum."
                     badge={stats.total}
                     actions={
-                        <Button
-                            type="button"
-                            size="sm"
-                            onClick={openCreateDialog}
-                            className="h-9 cursor-pointer bg-brand text-white hover:bg-[#e0651f]"
-                        >
-                            <Plus className="size-4" />
-                            Tambah Barang
-                        </Button>
+                        canManage ? (
+                            <Button
+                                type="button"
+                                size="sm"
+                                onClick={openCreateDialog}
+                                className="h-9 cursor-pointer bg-brand text-white hover:bg-[#e0651f]"
+                            >
+                                <Plus className="size-4" />
+                                Tambah Barang
+                            </Button>
+                        ) : undefined
                     }
                 />
 
-                {missingMasterPrerequisites && (
+                {canManage && missingMasterPrerequisites && (
                     <div className="flex flex-col justify-between gap-2 rounded-xl border border-amber-200/90 bg-amber-50/70 px-4 py-3 text-xs text-amber-900 sm:flex-row sm:items-center dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200">
                         <p>
                             Lengkapi{' '}
@@ -752,7 +801,7 @@ export default function ItemsIndex({
                             >
                                 Reset Filter
                             </Button>
-                        ) : (
+                        ) : canManage ? (
                             <Button
                                 type="button"
                                 size="sm"
@@ -762,7 +811,7 @@ export default function ItemsIndex({
                                 <Plus className="size-4" />
                                 Tambah Barang Pertama
                             </Button>
-                        ),
+                        ) : undefined,
                     }}
                 />
             </PageContainer>
@@ -895,6 +944,15 @@ export default function ItemsIndex({
                             </div>
 
                             {/* Stock & cost */}
+                            {editingHasTransactions && (
+                                <div className="rounded-lg border border-amber-200/90 bg-amber-50/70 px-3.5 py-2.5 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200">
+                                    Stok dan HPP rata-rata dikunci karena barang
+                                    sudah memiliki riwayat transaksi. Perubahan
+                                    stok dilakukan melalui Barang Masuk, Barang
+                                    Keluar, atau Stock Opname.
+                                </div>
+                            )}
+
                             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                                 <FormField
                                     label={
@@ -918,6 +976,7 @@ export default function ItemsIndex({
                                                 event.target.value,
                                             )
                                         }
+                                        disabled={editingHasTransactions}
                                         required
                                         className="tabular-nums"
                                     />
@@ -964,6 +1023,7 @@ export default function ItemsIndex({
                                                 event.target.value,
                                             )
                                         }
+                                        disabled={editingHasTransactions}
                                         required
                                         className="tabular-nums"
                                     />

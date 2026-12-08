@@ -69,6 +69,10 @@ export type ItemRecord = {
     } | null;
     unit?: UnitOption | null;
     conversions?: ItemConversionRecord[];
+    has_receipts?: boolean;
+    has_issues?: boolean;
+    has_opnames?: boolean;
+    has_non_initial_movements?: boolean;
     created_at: string;
     updated_at: string;
 };

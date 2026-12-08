@@ -45,6 +45,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
+import { usePermission } from '@/hooks/use-permission';
 import { destroy, index, store, update } from '@/routes/master/categories';
 import type { CategoryOption, CategoryRecord } from '@/types';
 
@@ -75,6 +76,9 @@ export default function CategoriesIndex({
     parentOptions,
     filters,
 }: Props) {
+    const { can } = usePermission();
+    const canManage = can('master.categories.manage');
+
     const [dialogOpen, setDialogOpen] = useState(false);
     const [editingCategory, setEditingCategory] =
         useState<CategoryRecord | null>(null);
@@ -260,45 +264,49 @@ export default function CategoriesIndex({
             className: 'whitespace-nowrap text-xs text-muted-foreground',
             cell: (row) => formatDate(row.created_at),
         },
-        {
-            key: 'actions',
-            header: '',
-            align: 'right',
-            headerClassName: 'w-12',
-            cell: (row) => (
-                <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                        <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            aria-label={`Aksi untuk ${row.name}`}
-                            className="size-8 cursor-pointer text-slate-500 hover:text-slate-900"
-                        >
-                            <MoreHorizontal className="size-4" />
-                        </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="w-40">
-                        <DropdownMenuItem
-                            onClick={() => openEditDialog(row)}
-                            className="cursor-pointer"
-                        >
-                            <Pencil className="size-4" />
-                            Ubah kategori
-                        </DropdownMenuItem>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem
-                            variant="destructive"
-                            onClick={() => setCategoryToDelete(row)}
-                            className="cursor-pointer text-destructive focus:text-destructive"
-                        >
-                            <Trash2 className="size-4" />
-                            Hapus
-                        </DropdownMenuItem>
-                    </DropdownMenuContent>
-                </DropdownMenu>
-            ),
-        },
+        ...(canManage
+            ? [
+                  {
+                      key: 'actions',
+                      header: '',
+                      align: 'right' as const,
+                      headerClassName: 'w-12',
+                      cell: (row: CategoryRecord) => (
+                          <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                  <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="icon"
+                                      aria-label={`Aksi untuk ${row.name}`}
+                                      className="size-8 cursor-pointer text-slate-500 hover:text-slate-900"
+                                  >
+                                      <MoreHorizontal className="size-4" />
+                                  </Button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end" className="w-40">
+                                  <DropdownMenuItem
+                                      onClick={() => openEditDialog(row)}
+                                      className="cursor-pointer"
+                                  >
+                                      <Pencil className="size-4" />
+                                      Ubah kategori
+                                  </DropdownMenuItem>
+                                  <DropdownMenuSeparator />
+                                  <DropdownMenuItem
+                                      variant="destructive"
+                                      onClick={() => setCategoryToDelete(row)}
+                                      className="cursor-pointer text-destructive focus:text-destructive"
+                                  >
+                                      <Trash2 className="size-4" />
+                                      Hapus
+                                  </DropdownMenuItem>
+                              </DropdownMenuContent>
+                          </DropdownMenu>
+                      ),
+                  },
+              ]
+            : []),
     ];
 
     return (
@@ -311,15 +319,17 @@ export default function CategoriesIndex({
                     description="Kelompokkan material dan peralatan inventaris ke dalam kategori utama maupun sub-kategori."
                     badge={categories.total}
                     actions={
-                        <Button
-                            type="button"
-                            size="sm"
-                            onClick={openCreateDialog}
-                            className="h-9 cursor-pointer bg-brand text-white hover:bg-[#e0651f]"
-                        >
-                            <Plus className="size-4" />
-                            Tambah Kategori
-                        </Button>
+                        canManage ? (
+                            <Button
+                                type="button"
+                                size="sm"
+                                onClick={openCreateDialog}
+                                className="h-9 cursor-pointer bg-brand text-white hover:bg-[#e0651f]"
+                            >
+                                <Plus className="size-4" />
+                                Tambah Kategori
+                            </Button>
+                        ) : undefined
                     }
                 />
 
@@ -405,7 +415,7 @@ export default function CategoriesIndex({
                                 >
                                     Reset Filter
                                 </Button>
-                            ) : (
+                            ) : canManage ? (
                                 <Button
                                     type="button"
                                     size="sm"
@@ -415,7 +425,7 @@ export default function CategoriesIndex({
                                     <Plus className="size-4" />
                                     Tambah Kategori Pertama
                                 </Button>
-                            ),
+                            ) : undefined,
                     }}
                 />
             </PageContainer>

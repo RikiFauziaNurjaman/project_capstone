@@ -3,9 +3,13 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class StockOpnameItem extends Model
 {
+    /**
+     * @var list<string>
+     */
     protected $fillable = [
         'stock_opname_id',
         'item_id',
@@ -14,6 +18,9 @@ class StockOpnameItem extends Model
         'diff_qty',
     ];
 
+    /**
+     * @return array<string, string>
+     */
     protected function casts(): array
     {
         return [
@@ -23,12 +30,18 @@ class StockOpnameItem extends Model
         ];
     }
 
-    public function stockOpname()
+    /**
+     * @return BelongsTo<StockOpname, $this>
+     */
+    public function stockOpname(): BelongsTo
     {
         return $this->belongsTo(StockOpname::class);
     }
 
-    public function item()
+    /**
+     * @return BelongsTo<Item, $this>
+     */
+    public function item(): BelongsTo
     {
         return $this->belongsTo(Item::class);
     }

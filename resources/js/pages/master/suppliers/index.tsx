@@ -35,6 +35,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
+import { usePermission } from '@/hooks/use-permission';
 import { destroy, index, store, update } from '@/routes/master/suppliers';
 import type { SupplierRecord } from '@/types';
 
@@ -57,6 +58,9 @@ function formatDate(dateString: string): string {
 }
 
 export default function SuppliersIndex({ suppliers, filters }: Props) {
+    const { can } = usePermission();
+    const canManage = can('master.suppliers.manage');
+
     const [dialogOpen, setDialogOpen] = useState(false);
     const [editingSupplier, setEditingSupplier] =
         useState<SupplierRecord | null>(null);
@@ -211,45 +215,49 @@ export default function SuppliersIndex({ suppliers, filters }: Props) {
             className: 'whitespace-nowrap text-xs text-muted-foreground',
             cell: (row) => formatDate(row.created_at),
         },
-        {
-            key: 'actions',
-            header: '',
-            align: 'right',
-            headerClassName: 'w-12',
-            cell: (row) => (
-                <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                        <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            aria-label={`Aksi untuk ${row.name}`}
-                            className="size-8 cursor-pointer text-slate-500 hover:text-slate-900"
-                        >
-                            <MoreHorizontal className="size-4" />
-                        </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="w-40">
-                        <DropdownMenuItem
-                            onClick={() => openEditDialog(row)}
-                            className="cursor-pointer"
-                        >
-                            <Pencil className="size-4" />
-                            Ubah supplier
-                        </DropdownMenuItem>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem
-                            variant="destructive"
-                            onClick={() => setSupplierToDelete(row)}
-                            className="cursor-pointer text-destructive focus:text-destructive"
-                        >
-                            <Trash2 className="size-4" />
-                            Hapus
-                        </DropdownMenuItem>
-                    </DropdownMenuContent>
-                </DropdownMenu>
-            ),
-        },
+        ...(canManage
+            ? [
+                  {
+                      key: 'actions',
+                      header: '',
+                      align: 'right' as const,
+                      headerClassName: 'w-12',
+                      cell: (row: SupplierRecord) => (
+                          <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                  <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="icon"
+                                      aria-label={`Aksi untuk ${row.name}`}
+                                      className="size-8 cursor-pointer text-slate-500 hover:text-slate-900"
+                                  >
+                                      <MoreHorizontal className="size-4" />
+                                  </Button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end" className="w-40">
+                                  <DropdownMenuItem
+                                      onClick={() => openEditDialog(row)}
+                                      className="cursor-pointer"
+                                  >
+                                      <Pencil className="size-4" />
+                                      Ubah supplier
+                                  </DropdownMenuItem>
+                                  <DropdownMenuSeparator />
+                                  <DropdownMenuItem
+                                      variant="destructive"
+                                      onClick={() => setSupplierToDelete(row)}
+                                      className="cursor-pointer text-destructive focus:text-destructive"
+                                  >
+                                      <Trash2 className="size-4" />
+                                      Hapus
+                                  </DropdownMenuItem>
+                              </DropdownMenuContent>
+                          </DropdownMenu>
+                      ),
+                  },
+              ]
+            : []),
     ];
 
     return (
@@ -262,15 +270,17 @@ export default function SuppliersIndex({ suppliers, filters }: Props) {
                     description="Kelola daftar pemasok material, kelistrikan, dan komponen produksi perusahaan."
                     badge={suppliers.total}
                     actions={
-                        <Button
-                            type="button"
-                            size="sm"
-                            onClick={openCreateDialog}
-                            className="h-9 cursor-pointer bg-brand text-white hover:bg-[#e0651f]"
-                        >
-                            <Plus className="size-4" />
-                            Tambah Supplier
-                        </Button>
+                        canManage ? (
+                            <Button
+                                type="button"
+                                size="sm"
+                                onClick={openCreateDialog}
+                                className="h-9 cursor-pointer bg-brand text-white hover:bg-[#e0651f]"
+                            >
+                                <Plus className="size-4" />
+                                Tambah Supplier
+                            </Button>
+                        ) : undefined
                     }
                 />
 
@@ -333,7 +343,7 @@ export default function SuppliersIndex({ suppliers, filters }: Props) {
                             >
                                 Reset Pencarian
                             </Button>
-                        ) : (
+                        ) : canManage ? (
                             <Button
                                 type="button"
                                 size="sm"
@@ -343,7 +353,7 @@ export default function SuppliersIndex({ suppliers, filters }: Props) {
                                 <Plus className="size-4" />
                                 Tambah Supplier Pertama
                             </Button>
-                        ),
+                        ) : undefined,
                     }}
                 />
             </PageContainer>

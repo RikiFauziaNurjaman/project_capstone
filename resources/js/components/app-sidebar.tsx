@@ -25,6 +25,7 @@ import {
     useSidebar,
 } from '@/components/ui/sidebar';
 import { useCurrentUrl } from '@/hooks/use-current-url';
+import { usePermission } from '@/hooks/use-permission';
 import { cn, toUrl } from '@/lib/utils';
 import { dashboard } from '@/routes';
 import { index as categoriesIndex } from '@/routes/master/categories';
@@ -32,6 +33,7 @@ import { index as itemsIndex } from '@/routes/master/items';
 import { index as suppliersIndex } from '@/routes/master/suppliers';
 import { index as unitsIndex } from '@/routes/master/units';
 import { edit as editProfile } from '@/routes/profile';
+import { index as receiptsIndex } from '@/routes/transactions/receipts';
 import { index as usersIndex } from '@/routes/users';
 import type { NavItem } from '@/types';
 
@@ -68,17 +70,31 @@ export function AppSidebar({
     footerItems,
     inventoryCount,
 }: AppSidebarProps) {
-    const { auth, sidebarStats } = usePage().props;
+    const { sidebarStats } = usePage().props;
+    const { can, canAny } = usePermission();
     const { isCurrentUrl, isCurrentOrParentUrl } = useCurrentUrl();
     const { setOpenMobile } = useSidebar();
 
-    const userRoles = auth?.roles ?? [];
-    const userPermissions = auth?.permissions ?? [];
-    const canAccessUsers =
-        userRoles.includes('admin') ||
-        userPermissions.includes('users.view') ||
-        userPermissions.includes('users.manage') ||
-        auth?.user?.role === 'admin';
+    const canAccessUsers = canAny([
+        'users.view',
+        'users.manage',
+        'roles.manage',
+    ]);
+    const canViewItems = canAny(['master.items.view', 'master.items.manage']);
+    const canViewCategories = canAny([
+        'master.categories.view',
+        'master.categories.manage',
+    ]);
+    const canViewUnits = canAny(['master.units.view', 'master.units.manage']);
+    const canViewSuppliers = canAny([
+        'master.suppliers.view',
+        'master.suppliers.manage',
+    ]);
+    const canViewTransactions = canAny([
+        'transactions.view',
+        'transactions.manage',
+    ]);
+    const canViewReports = can('reports.view');
 
     const resolvedInventoryCount =
         inventoryCount !== undefined
@@ -91,18 +107,25 @@ export function AppSidebar({
             href: dashboard(),
             icon: LayoutGrid,
         },
-        {
-            title: 'Inventaris',
-            href: itemsIndex(),
-            icon: Box,
-            badge: resolvedInventoryCount,
-        },
-        {
-            title: 'Barang masuk / keluar',
-            href: '/barang-masuk-keluar',
-            icon: ArrowLeftRight,
-            disabled: true,
-        },
+        ...(canViewItems
+            ? [
+                  {
+                      title: 'Inventaris',
+                      href: itemsIndex(),
+                      icon: Box,
+                      badge: resolvedInventoryCount,
+                  },
+              ]
+            : []),
+        ...(canViewTransactions
+            ? [
+                  {
+                      title: 'Barang masuk / keluar',
+                      href: receiptsIndex(),
+                      icon: ArrowLeftRight,
+                  },
+              ]
+            : []),
         {
             title: 'Proyek & lokasi',
             href: '/proyek-lokasi',
@@ -115,30 +138,46 @@ export function AppSidebar({
             icon: Wrench,
             disabled: true,
         },
-        {
-            title: 'Laporan',
-            href: '/laporan',
-            icon: FileChartColumn,
-            disabled: true,
-        },
+        ...(canViewReports
+            ? [
+                  {
+                      title: 'Laporan',
+                      href: '/laporan',
+                      icon: FileChartColumn,
+                      disabled: true,
+                  },
+              ]
+            : []),
     ];
 
     const masterDataItems: NavItem[] = masterNavItems ?? [
-        {
-            title: 'Kategori',
-            href: categoriesIndex(),
-            icon: Tags,
-        },
-        {
-            title: 'Satuan',
-            href: unitsIndex(),
-            icon: Ruler,
-        },
-        {
-            title: 'Supplier',
-            href: suppliersIndex(),
-            icon: Truck,
-        },
+        ...(canViewCategories
+            ? [
+                  {
+                      title: 'Kategori',
+                      href: categoriesIndex(),
+                      icon: Tags,
+                  },
+              ]
+            : []),
+        ...(canViewUnits
+            ? [
+                  {
+                      title: 'Satuan',
+                      href: unitsIndex(),
+                      icon: Ruler,
+                  },
+              ]
+            : []),
+        ...(canViewSuppliers
+            ? [
+                  {
+                      title: 'Supplier',
+                      href: suppliersIndex(),
+                      icon: Truck,
+                  },
+              ]
+            : []),
     ];
 
     const bottomNavItems: NavItem[] = footerItems ?? [
@@ -173,6 +212,10 @@ export function AppSidebar({
             return (
                 isCurrentOrParentUrl('/users') || isCurrentOrParentUrl('/roles')
             );
+        }
+
+        if (targetUrl === toUrl(receiptsIndex())) {
+            return isCurrentOrParentUrl('/transactions');
         }
 
         if (targetUrl === toUrl(dashboard())) {
@@ -316,14 +359,16 @@ export function AppSidebar({
                     </SidebarMenu>
                 </SidebarGroup>
 
-                <SidebarGroup className="mt-3 p-0">
-                    <SidebarGroupLabel className="mb-1 h-auto px-3 pt-2 pb-1 text-[10.5px] font-semibold tracking-[0.09em] text-[#66758A] uppercase">
-                        MASTER DATA
-                    </SidebarGroupLabel>
-                    <SidebarMenu className="gap-1">
-                        {masterDataItems.map(renderNavItem)}
-                    </SidebarMenu>
-                </SidebarGroup>
+                {masterDataItems.length > 0 && (
+                    <SidebarGroup className="mt-3 p-0">
+                        <SidebarGroupLabel className="mb-1 h-auto px-3 pt-2 pb-1 text-[10.5px] font-semibold tracking-[0.09em] text-[#66758A] uppercase">
+                            MASTER DATA
+                        </SidebarGroupLabel>
+                        <SidebarMenu className="gap-1">
+                            {masterDataItems.map(renderNavItem)}
+                        </SidebarMenu>
+                    </SidebarGroup>
+                )}
             </SidebarContent>
 
             <SidebarFooter className="px-3 pt-0 pb-5 group-data-[collapsible=icon]:px-2">

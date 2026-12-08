@@ -1,0 +1,19 @@
+<?php
+
+namespace App\Enums;
+
+enum StockOpnameStatus: string
+{
+    case Draft = 'draft';
+    case Completed = 'completed';
+    case Cancelled = 'cancelled';
+
+    public function label(): string
+    {
+        return match ($this) {
+            self::Draft => 'Draf',
+            self::Completed => 'Selesai',
+            self::Cancelled => 'Dibatalkan',
+        };
+    }
+}

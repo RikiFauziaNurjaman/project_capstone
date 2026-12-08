@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers\Master;
 
+use App\Enums\StockMovementType;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Master\StoreItemRequest;
 use App\Http\Requests\Master\UpdateItemRequest;
 use App\Models\Category;
 use App\Models\Item;
+use App\Models\StockMovement;
 use App\Models\Unit;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -36,6 +38,12 @@ class ItemController extends Controller
                 'unit:id,code,name',
                 'conversions' => fn ($query) => $query->with('unit:id,code,name')->orderBy('id'),
             ])
+            ->withExists([
+                'goodsReceiptItems as has_receipts',
+                'goodsIssueItems as has_issues',
+                'stockOpnameItems as has_opnames',
+                'stockMovements as has_non_initial_movements' => fn ($query) => $query->where('type', '!=', StockMovementType::Initial->value),
+            ])
             ->search($search)
             ->when(
                 $categoryId !== '' && ctype_digit($categoryId),
@@ -51,6 +59,7 @@ class ItemController extends Controller
             ->withQueryString();
 
         $statsRow = Item::query()
+            ->toBase()
             ->selectRaw('COUNT(*) as total')
             ->selectRaw('SUM(CASE WHEN is_active = 1 THEN 1 ELSE 0 END) as active_count')
             ->selectRaw('SUM(CASE WHEN stock_qty > 0 AND stock_qty <= min_stock THEN 1 ELSE 0 END) as low_stock_count')
@@ -60,10 +69,10 @@ class ItemController extends Controller
         return Inertia::render('master/items/index', [
             'items' => $items,
             'stats' => [
-                'total' => (int) ($statsRow?->total ?? 0),
-                'active' => (int) ($statsRow?->active_count ?? 0),
-                'low_stock' => (int) ($statsRow?->low_stock_count ?? 0),
-                'out_of_stock' => (int) ($statsRow?->out_of_stock_count ?? 0),
+                'total' => $statsRow !== null ? (int) $statsRow->total : 0,
+                'active' => $statsRow !== null ? (int) $statsRow->active_count : 0,
+                'low_stock' => $statsRow !== null ? (int) $statsRow->low_stock_count : 0,
+                'out_of_stock' => $statsRow !== null ? (int) $statsRow->out_of_stock_count : 0,
             ],
             'categories' => Category::query()->orderBy('name')->get(['id', 'name', 'parent_id']),
             'units' => Unit::query()->orderBy('code')->get(['id', 'code', 'name']),
@@ -97,6 +106,19 @@ class ItemController extends Controller
             ]);
 
             $this->syncConversions($item, $validated['conversions'] ?? []);
+
+            if ((float) $item->stock_qty > 0) {
+                StockMovement::query()->create([
+                    'item_id' => $item->id,
+                    'type' => StockMovementType::Initial,
+                    'qty' => (float) $item->stock_qty,
+                    'qty_after' => (float) $item->stock_qty,
+                    'unit_cost' => (float) $item->avg_cost,
+                    'reference_type' => null,
+                    'reference_id' => null,
+                    'moved_at' => now(),
+                ]);
+            }
         });
 
         Inertia::flash('toast', [
@@ -110,21 +132,46 @@ class ItemController extends Controller
     public function update(UpdateItemRequest $request, Item $item): RedirectResponse
     {
         $validated = $request->validated();
+        $hasTransactions = $this->hasTransactions($item);
 
-        DB::transaction(function () use ($item, $validated): void {
-            $item->update([
+        DB::transaction(function () use ($item, $validated, $hasTransactions): void {
+            $attributes = [
                 'sku' => $validated['sku'],
                 'name' => $validated['name'],
                 'category_id' => $validated['category_id'],
                 'unit_id' => $validated['unit_id'],
-                'stock_qty' => $validated['stock_qty'],
                 'min_stock' => $validated['min_stock'],
-                'avg_cost' => $validated['avg_cost'],
                 'specs' => $this->normalizeSpecs($validated['specs'] ?? []),
                 'is_active' => $validated['is_active'],
-            ]);
+            ];
+
+            if (! $hasTransactions) {
+                $attributes['stock_qty'] = $validated['stock_qty'];
+                $attributes['avg_cost'] = $validated['avg_cost'];
+            }
+
+            $item->update($attributes);
 
             $this->syncConversions($item, $validated['conversions'] ?? []);
+
+            if (! $hasTransactions) {
+                $item->stockMovements()
+                    ->where('type', StockMovementType::Initial->value)
+                    ->delete();
+
+                if ((float) $item->stock_qty > 0) {
+                    StockMovement::query()->create([
+                        'item_id' => $item->id,
+                        'type' => StockMovementType::Initial,
+                        'qty' => (float) $item->stock_qty,
+                        'qty_after' => (float) $item->stock_qty,
+                        'unit_cost' => (float) $item->avg_cost,
+                        'reference_type' => null,
+                        'reference_id' => null,
+                        'moved_at' => now(),
+                    ]);
+                }
+            }
         });
 
         Inertia::flash('toast', [
@@ -137,12 +184,7 @@ class ItemController extends Controller
 
     public function destroy(Item $item): RedirectResponse
     {
-        $hasTransactions = $item->stockMovements()->exists()
-            || $item->goodsReceiptItems()->exists()
-            || $item->goodsIssueItems()->exists()
-            || $item->stockOpnameItems()->exists();
-
-        if ($hasTransactions) {
+        if ($this->hasTransactions($item)) {
             Inertia::flash('toast', [
                 'type' => 'error',
                 'message' => 'Barang tidak dapat dihapus karena sudah memiliki riwayat transaksi. Nonaktifkan barang sebagai gantinya.',
@@ -152,6 +194,7 @@ class ItemController extends Controller
         }
 
         DB::transaction(function () use ($item): void {
+            $item->stockMovements()->delete();
             $item->conversions()->delete();
             $item->delete();
         });
@@ -162,6 +205,16 @@ class ItemController extends Controller
         ]);
 
         return back();
+    }
+
+    private function hasTransactions(Item $item): bool
+    {
+        return $item->goodsReceiptItems()->exists()
+            || $item->goodsIssueItems()->exists()
+            || $item->stockOpnameItems()->exists()
+            || $item->stockMovements()
+                ->where('type', '!=', StockMovementType::Initial->value)
+                ->exists();
     }
 
     /**

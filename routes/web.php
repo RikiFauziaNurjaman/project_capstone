@@ -14,5 +14,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
 });
 
 require __DIR__.'/master.php';
+require __DIR__.'/transactions.php';
 require __DIR__.'/users.php';
 require __DIR__.'/settings.php';

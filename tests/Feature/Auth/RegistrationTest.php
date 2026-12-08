@@ -2,17 +2,31 @@
 
 use Laravel\Fortify\Features;
 
-beforeEach(function () {
-    $this->skipUnlessFortifyHas(Features::registration());
+test('public registration routes are disabled when registration feature is off', function () {
+    if (Features::enabled(Features::registration())) {
+        $this->markTestSkipped('Registration feature is enabled.');
+    }
+
+    $this->get('/register')->assertNotFound();
+    $this->post('/register', [
+        'name' => 'Test User',
+        'email' => 'test@example.com',
+        'password' => 'password',
+        'password_confirmation' => 'password',
+    ])->assertNotFound();
 });
 
 test('registration screen can be rendered', function () {
+    $this->skipUnlessFortifyHas(Features::registration());
+
     $response = $this->get(route('register'));
 
     $response->assertOk();
 });
 
 test('new users can register', function () {
+    $this->skipUnlessFortifyHas(Features::registration());
+
     $response = $this->post(route('register.store'), [
         'name' => 'Test User',
         'email' => 'test@example.com',

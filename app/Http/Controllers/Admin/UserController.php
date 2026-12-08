@@ -49,16 +49,21 @@ class UserController extends Controller
             ->orderBy('name')
             ->get(['id', 'name']);
 
-        $totalUsers = User::query()->count();
-        $verifiedUsers = User::query()->whereNotNull('email_verified_at')->count();
-        $adminCount = User::query()->role('admin')->count();
+        $userStatsRow = User::query()
+            ->toBase()
+            ->selectRaw('COUNT(*) as total')
+            ->selectRaw('SUM(CASE WHEN email_verified_at IS NOT NULL THEN 1 ELSE 0 END) as verified_count')
+            ->first();
+
+        $adminRole = $roles->firstWhere('name', 'admin');
+        $adminCount = $adminRole !== null ? (int) $adminRole->getAttribute('users_count') : 0;
 
         return Inertia::render('users/index', [
             'users' => $users,
             'roles' => $roles,
             'stats' => [
-                'total' => $totalUsers,
-                'verified' => $verifiedUsers,
+                'total' => $userStatsRow !== null ? (int) $userStatsRow->total : 0,
+                'verified' => $userStatsRow !== null ? (int) $userStatsRow->verified_count : 0,
                 'admins' => $adminCount,
                 'roles_count' => $roles->count(),
             ],
