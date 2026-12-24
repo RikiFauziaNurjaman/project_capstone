@@ -13,6 +13,8 @@ import {
 import { SidebarTrigger } from '@/components/ui/sidebar';
 import { UserMenuContent } from '@/components/user-menu-content';
 import { cn } from '@/lib/utils';
+import { dashboard } from '@/routes';
+import { index as returnsIndex } from '@/routes/transactions/returns';
 import type {
     BreadcrumbItem as BreadcrumbItemType,
     HeaderNotificationItem,
@@ -70,10 +72,10 @@ export function AppSidebarHeader({
     projects = DEFAULT_PROJECTS,
     selectedProjectId,
     onProjectChange,
-    notifications = [],
+    notifications,
     unreadNotificationsCount,
 }: AppSidebarHeaderProps) {
-    const { auth } = usePage().props;
+    const { auth, headerNotifications } = usePage().props;
     const [internalProjectId, setInternalProjectId] = useState<string>(
         projects[0]?.id ?? 'all',
     );
@@ -84,13 +86,15 @@ export function AppSidebarHeader({
     ) ??
         projects[0] ?? { id: 'all', name: 'Semua proyek' };
 
+    const resolvedNotifications =
+        notifications ?? headerNotifications?.items ?? [];
     const unreadCount =
         unreadNotificationsCount ??
-        notifications.filter((item) => item.unread).length;
-    const showUnreadDot =
-        unreadNotificationsCount !== undefined
-            ? unreadCount > 0
-            : notifications.length === 0 || unreadCount > 0;
+        headerNotifications?.unreadCount ??
+        resolvedNotifications.filter((item) => item.unread).length;
+    const pendingReturnsCount = headerNotifications?.pendingReturnsCount ?? 0;
+    const criticalStockCount = headerNotifications?.criticalStockCount ?? 0;
+    const showUnreadDot = unreadCount > 0;
 
     const handleProjectSelect = (projectId: string) => {
         if (!selectedProjectId) {
@@ -198,26 +202,35 @@ export function AppSidebarHeader({
                                 </span>
                             )}
                         </div>
-                        <div className="max-h-72 overflow-y-auto py-1">
-                            {notifications.length === 0 ? (
+                        <div className="max-h-80 overflow-y-auto py-1">
+                            {resolvedNotifications.length === 0 ? (
                                 <div className="px-4 py-6 text-center">
                                     <p className="text-xs font-medium text-foreground">
                                         Semua stok terpantau aman
                                     </p>
                                     <p className="mt-1 text-[11px] text-muted-foreground">
-                                        Belum ada pemberitahuan baru saat ini.
+                                        Tidak ada stok kritis atau pengajuan
+                                        menunggu persetujuan saat ini.
                                     </p>
                                 </div>
                             ) : (
-                                notifications.map((notification) => {
+                                resolvedNotifications.map((notification) => {
+                                    const dotColor =
+                                        notification.category === 'out_of_stock'
+                                            ? 'bg-destructive'
+                                            : notification.category ===
+                                                'low_stock'
+                                              ? 'bg-amber-500'
+                                              : notification.unread
+                                                ? 'bg-brand'
+                                                : 'bg-transparent';
+
                                     const body = (
                                         <div className="flex items-start gap-2.5">
                                             <span
                                                 className={cn(
-                                                    'mt-1.5 size-1.5 shrink-0 rounded-full',
-                                                    notification.unread
-                                                        ? 'bg-brand'
-                                                        : 'bg-transparent',
+                                                    'mt-1.5 size-2 shrink-0 rounded-full',
+                                                    dotColor,
                                                 )}
                                             />
                                             <div className="min-w-0 flex-1">
@@ -258,6 +271,35 @@ export function AppSidebarHeader({
                                 })
                             )}
                         </div>
+                        {(pendingReturnsCount > 0 ||
+                            criticalStockCount > 0) && (
+                            <div className="flex items-center justify-between gap-2 border-t border-border bg-muted/30 px-3.5 py-2 text-[11px]">
+                                {criticalStockCount > 0 ? (
+                                    <Link
+                                        href={dashboard({
+                                            query: {
+                                                stock_status: 'critical',
+                                            },
+                                        })}
+                                        className="font-medium text-brand hover:underline"
+                                    >
+                                        Stok kritis ({criticalStockCount})
+                                    </Link>
+                                ) : (
+                                    <span />
+                                )}
+                                {pendingReturnsCount > 0 && (
+                                    <Link
+                                        href={returnsIndex({
+                                            query: { status: 'pending' },
+                                        })}
+                                        className="font-medium text-brand hover:underline"
+                                    >
+                                        Persetujuan ({pendingReturnsCount})
+                                    </Link>
+                                )}
+                            </div>
+                        )}
                     </DropdownMenuContent>
                 </DropdownMenu>
 

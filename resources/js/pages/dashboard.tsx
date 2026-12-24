@@ -1,18 +1,20 @@
-import { Head } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import {
     AlertTriangle,
-    ArrowDownUp,
+    ArrowDownToLine,
+    ArrowLeftRight,
+    ArrowRight,
+    ArrowUpFromLine,
     Box,
-    Download,
+    Clock,
+    History,
     MoreHorizontal,
-    PackageCheck,
+    Pencil,
     Plus,
-    Trash2,
-    Wrench,
+    Wallet,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo } from 'react';
 import {
-    ConfirmDialog,
     DataTable,
     FilterBar,
     FilterSelect,
@@ -20,6 +22,7 @@ import {
     PageHeader,
     Pagination,
     SearchInput,
+    SectionCard,
     StatCard,
     StatCardGrid,
     StatusBadge,
@@ -27,6 +30,7 @@ import {
 import type {
     ActiveFilterChip,
     DataTableColumn,
+    LaravelPaginator,
     SortDirection,
     StatusBadgeVariant,
 } from '@/components/common';
@@ -35,250 +39,214 @@ import {
     DropdownMenu,
     DropdownMenuContent,
     DropdownMenuItem,
-    DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import {
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from '@/components/ui/table';
+import { usePermission } from '@/hooks/use-permission';
+import {
+    formatCurrency,
+    formatDate,
+    formatDateTime,
+    formatQty,
+} from '@/lib/format';
 import { dashboard } from '@/routes';
+import { create as createItem, edit as editItem } from '@/routes/master/items';
+import {
+    create as createIssue,
+    show as showIssue,
+} from '@/routes/transactions/issues';
+import { index as movementsIndex } from '@/routes/transactions/movements';
+import { show as showOpname } from '@/routes/transactions/opnames';
+import {
+    create as createReceipt,
+    show as showReceipt,
+} from '@/routes/transactions/receipts';
+import {
+    index as returnsIndex,
+    show as showReturn,
+} from '@/routes/transactions/returns';
+import type {
+    CategoryOption,
+    GoodsReturnRecord,
+    StockMovementRecord,
+    StockMovementTypeValue,
+    UnitOption,
+} from '@/types';
 
-type InventoryStatus = 'tersedia' | 'menipis' | 'habis' | 'perawatan';
-
-type InventoryRow = {
+type DashboardItemRow = {
     id: number;
     sku: string;
     name: string;
-    category: string;
-    location: string;
-    stock: number;
-    minStock: number;
-    unit: string;
-    status: InventoryStatus;
-    updatedAt: string;
+    stock_qty: string;
+    min_stock: string;
+    avg_cost: string;
+    stock_value: string | number;
+    updated_at: string;
+    category?: CategoryOption | null;
+    unit?: UnitOption | null;
 };
 
-const INITIAL_ITEMS: InventoryRow[] = [
-    {
-        id: 1,
-        sku: 'ACR-001',
-        name: 'Akrilik Susu 3mm (122x244cm)',
-        category: 'Material Utama',
-        location: 'Gudang Utama · Rak A1',
-        stock: 48,
-        minStock: 15,
-        unit: 'Lembar',
-        status: 'tersedia',
-        updatedAt: '25 Nov 2026',
-    },
-    {
-        id: 2,
-        sku: 'LED-014',
-        name: 'LED Module Samsung 3 Mata 12V Putih',
-        category: 'Kelistrikan',
-        location: 'Gudang Utama · Rak B2',
-        stock: 120,
-        minStock: 200,
-        unit: 'Pcs',
-        status: 'menipis',
-        updatedAt: '25 Nov 2026',
-    },
-    {
-        id: 3,
-        sku: 'PSU-008',
-        name: 'Power Supply Rainproof 12V 400W',
-        category: 'Kelistrikan',
-        location: 'Gudang Utama · Rak B4',
-        stock: 0,
-        minStock: 10,
-        unit: 'Unit',
-        status: 'habis',
-        updatedAt: '24 Nov 2026',
-    },
-    {
-        id: 4,
-        sku: 'ALU-021',
-        name: 'Hollow Aluminium 4x4 cm (6 Meter)',
-        category: 'Rangka & Profil',
-        location: 'Workshop Produksi · Area C',
-        stock: 64,
-        minStock: 20,
-        unit: 'Batang',
-        status: 'tersedia',
-        updatedAt: '24 Nov 2026',
-    },
-    {
-        id: 5,
-        sku: 'VNL-005',
-        name: 'Stiker Vinyl Oracal 8500 Translucent',
-        category: 'Finishing',
-        location: 'Gudang Utama · Rak D1',
-        stock: 9,
-        minStock: 12,
-        unit: 'Roll',
-        status: 'menipis',
-        updatedAt: '23 Nov 2026',
-    },
-    {
-        id: 6,
-        sku: 'TLS-019',
-        name: 'Mesin Laser Cutting CO2 130W',
-        category: 'Peralatan',
-        location: 'Workshop Produksi · Zona 2',
-        stock: 2,
-        minStock: 1,
-        unit: 'Unit',
-        status: 'perawatan',
-        updatedAt: '22 Nov 2026',
-    },
-    {
-        id: 7,
-        sku: 'ACP-011',
-        name: 'Aluminium Composite Panel 4mm Hitam Doff',
-        category: 'Material Utama',
-        location: 'Gudang Utama · Rak A3',
-        stock: 32,
-        minStock: 10,
-        unit: 'Lembar',
-        status: 'tersedia',
-        updatedAt: '22 Nov 2026',
-    },
+type DashboardStats = {
+    active_items_count: number;
+    total_inventory_value: number;
+    out_of_stock_count: number;
+    low_stock_count: number;
+    critical_stock_count: number;
+    normal_stock_count: number;
+    month_receipts_count: number;
+    month_issues_count: number;
+    pending_returns_count: number;
+};
+
+type Props = {
+    stats: DashboardStats;
+    items: LaravelPaginator<DashboardItemRow>;
+    categories: CategoryOption[];
+    recentMovements: StockMovementRecord[];
+    pendingReturns: GoodsReturnRecord[];
+    filters: {
+        search: string;
+        category_id: string;
+        stock_status: string;
+        sort_by: string;
+        sort_direction: SortDirection;
+        per_page: number;
+    };
+};
+
+const STOCK_STATUS_OPTIONS = [
+    { value: 'critical', label: 'Perlu Restok (Habis & Menipis)' },
+    { value: 'out', label: 'Stok Habis' },
+    { value: 'low', label: 'Stok Menipis' },
+    { value: 'normal', label: 'Stok Normal' },
 ];
 
-const STATUS_META: Record<
-    InventoryStatus,
-    { label: string; variant: StatusBadgeVariant }
+const MOVEMENT_TYPE_VARIANT: Record<
+    StockMovementTypeValue,
+    StatusBadgeVariant
 > = {
-    tersedia: { label: 'Tersedia', variant: 'success' },
-    menipis: { label: 'Stok Menipis', variant: 'warning' },
-    habis: { label: 'Stok Habis', variant: 'danger' },
-    perawatan: { label: 'Pemeliharaan', variant: 'info' },
+    initial: 'neutral',
+    in: 'success',
+    out: 'danger',
+    return: 'info',
+    adjustment: 'warning',
 };
 
-const CATEGORY_OPTIONS = [
-    { value: 'Material Utama', label: 'Material Utama' },
-    { value: 'Kelistrikan', label: 'Kelistrikan' },
-    { value: 'Rangka & Profil', label: 'Rangka & Profil' },
-    { value: 'Finishing', label: 'Finishing' },
-    { value: 'Peralatan', label: 'Peralatan' },
-];
+function resolveStockStatus(row: DashboardItemRow): {
+    label: string;
+    variant: StatusBadgeVariant;
+} {
+    const qty = Number(row.stock_qty);
+    const min = Number(row.min_stock);
 
-const STATUS_OPTIONS = [
-    { value: 'tersedia', label: 'Tersedia' },
-    { value: 'menipis', label: 'Stok Menipis' },
-    { value: 'habis', label: 'Stok Habis' },
-    { value: 'perawatan', label: 'Pemeliharaan' },
-];
+    if (qty <= 0) {
+        return { label: 'Stok Habis', variant: 'danger' };
+    }
 
-export default function Dashboard() {
-    const [items, setItems] = useState<InventoryRow[]>(INITIAL_ITEMS);
-    const [search, setSearch] = useState('');
-    const [category, setCategory] = useState('');
-    const [status, setStatus] = useState('');
-    const [sortBy, setSortBy] = useState<string>('sku');
-    const [sortDirection, setSortDirection] = useState<SortDirection>('asc');
-    const [page, setPage] = useState(1);
-    const [perPage, setPerPage] = useState(5);
-    const [selectedKeys, setSelectedKeys] = useState<Array<string | number>>(
-        [],
+    if (qty <= min) {
+        return { label: 'Stok Menipis', variant: 'warning' };
+    }
+
+    return { label: 'Normal', variant: 'success' };
+}
+
+export default function Dashboard({
+    stats,
+    items,
+    categories,
+    recentMovements,
+    pendingReturns,
+    filters,
+}: Props) {
+    const { can, canAny } = usePermission();
+    const canManageItems = can('master.items.manage');
+    const canManageTransactions = can('transactions.manage');
+    const canViewTransactions = canAny([
+        'transactions.view',
+        'transactions.manage',
+        'transactions.approve',
+    ]);
+    const canApproveReturns = can('transactions.approve');
+
+    const categoryOptions = useMemo(
+        () =>
+            categories.map((category) => ({
+                value: String(category.id),
+                label: category.name,
+            })),
+        [categories],
     );
-    const [itemToDelete, setItemToDelete] = useState<InventoryRow | null>(null);
 
-    const filteredItems = useMemo(() => {
-        const query = search.trim().toLowerCase();
+    const applyQuery = useCallback(
+        (overrides: Record<string, string | number | undefined>) => {
+            const params: Record<string, string | number> = {
+                search: filters.search,
+                category_id: filters.category_id,
+                stock_status: filters.stock_status,
+                sort_by: filters.sort_by,
+                sort_direction: filters.sort_direction,
+                per_page: filters.per_page,
+                ...overrides,
+            };
 
-        const filtered = items.filter((item) => {
-            const matchesSearch =
-                !query ||
-                item.sku.toLowerCase().includes(query) ||
-                item.name.toLowerCase().includes(query) ||
-                item.location.toLowerCase().includes(query);
-            const matchesCategory = !category || item.category === category;
-            const matchesStatus = !status || item.status === status;
+            const cleaned = Object.fromEntries(
+                Object.entries(params).filter(
+                    ([, value]) =>
+                        value !== '' && value !== undefined && value !== null,
+                ),
+            );
 
-            return matchesSearch && matchesCategory && matchesStatus;
-        });
-
-        return [...filtered].sort((left, right) => {
-            const directionFactor = sortDirection === 'asc' ? 1 : -1;
-
-            if (sortBy === 'stock') {
-                return (left.stock - right.stock) * directionFactor;
-            }
-
-            const leftVal = String(
-                left[sortBy as keyof InventoryRow] ?? '',
-            ).toLowerCase();
-            const rightVal = String(
-                right[sortBy as keyof InventoryRow] ?? '',
-            ).toLowerCase();
-
-            return leftVal.localeCompare(rightVal) * directionFactor;
-        });
-    }, [items, search, category, status, sortBy, sortDirection]);
-
-    const lastPage = Math.max(1, Math.ceil(filteredItems.length / perPage));
-    const safePage = Math.min(page, lastPage);
-    const paginatedItems = useMemo(() => {
-        const start = (safePage - 1) * perPage;
-
-        return filteredItems.slice(start, start + perPage);
-    }, [filteredItems, safePage, perPage]);
+            router.get(dashboard.url(), cleaned, {
+                preserveState: true,
+                preserveScroll: true,
+                replace: true,
+            });
+        },
+        [filters],
+    );
 
     const activeFilterChips: ActiveFilterChip[] = [];
-    if (category) {
+    if (filters.category_id) {
+        const matched = categories.find(
+            (cat) => String(cat.id) === filters.category_id,
+        );
         activeFilterChips.push({
-            key: 'category',
+            key: 'category_id',
             label: 'Kategori',
-            valueLabel: category,
-            onRemove: () => {
-                setCategory('');
-                setPage(1);
-            },
+            valueLabel: matched?.name ?? filters.category_id,
+            onRemove: () => applyQuery({ category_id: '', page: 1 }),
         });
     }
-    if (status) {
+    if (filters.stock_status) {
+        const matched = STOCK_STATUS_OPTIONS.find(
+            (opt) => opt.value === filters.stock_status,
+        );
         activeFilterChips.push({
-            key: 'status',
-            label: 'Status',
-            valueLabel: STATUS_META[status as InventoryStatus].label,
-            onRemove: () => {
-                setStatus('');
-                setPage(1);
-            },
+            key: 'stock_status',
+            label: 'Status Stok',
+            valueLabel: matched?.label ?? filters.stock_status,
+            onRemove: () => applyQuery({ stock_status: '', page: 1 }),
         });
     }
 
-    const handleResetFilters = () => {
-        setSearch('');
-        setCategory('');
-        setStatus('');
-        setPage(1);
-    };
+    const hasFilters = Boolean(
+        filters.search || filters.category_id || filters.stock_status,
+    );
 
-    const handleSort = (columnKey: string, direction: SortDirection) => {
-        setSortBy(columnKey);
-        setSortDirection(direction);
-    };
-
-    const handleDeleteConfirm = () => {
-        if (!itemToDelete) {
-            return;
-        }
-
-        setItems((current) =>
-            current.filter((item) => item.id !== itemToDelete.id),
-        );
-        setSelectedKeys((current) =>
-            current.filter((key) => key !== itemToDelete.id),
-        );
-        setItemToDelete(null);
-    };
-
-    const columns: DataTableColumn<InventoryRow>[] = [
+    const columns: DataTableColumn<DashboardItemRow>[] = [
         {
             key: 'sku',
             header: 'Kode SKU',
             sortable: true,
             cell: (row) => (
-                <span className="font-mono text-xs font-medium text-slate-600 dark:text-slate-300">
+                <span className="font-mono text-xs font-semibold text-foreground">
                     {row.sku}
                 </span>
             ),
@@ -289,38 +257,49 @@ export default function Dashboard() {
             sortable: true,
             cell: (row) => (
                 <div className="min-w-[200px]">
-                    <p className="font-medium text-slate-900 dark:text-slate-100">
-                        {row.name}
-                    </p>
+                    <p className="font-medium text-foreground">{row.name}</p>
                     <p className="text-xs text-muted-foreground">
-                        {row.location}
+                        {row.category?.name ?? 'Tanpa kategori'}
                     </p>
                 </div>
             ),
         },
         {
-            key: 'category',
-            header: 'Kategori',
+            key: 'stock_qty',
+            header: 'Stok / Min.',
+            align: 'right',
             sortable: true,
-            cell: (row) => (
-                <span className="text-slate-600 dark:text-slate-300">
-                    {row.category}
-                </span>
-            ),
+            cell: (row) => {
+                const unitCode = row.unit?.code ?? '';
+
+                return (
+                    <div className="text-right tabular-nums">
+                        <span className="font-semibold text-foreground">
+                            {formatQty(row.stock_qty)}
+                        </span>{' '}
+                        <span className="text-xs text-muted-foreground">
+                            {unitCode}
+                        </span>
+                        <p className="text-[11px] text-muted-foreground">
+                            Min. {formatQty(row.min_stock)} {unitCode}
+                        </p>
+                    </div>
+                );
+            },
         },
         {
-            key: 'stock',
-            header: 'Stok',
+            key: 'stock_value',
+            header: 'Nilai Persediaan',
             align: 'right',
             sortable: true,
             cell: (row) => (
-                <div className="tabular-nums">
-                    <span className="font-semibold text-slate-900 dark:text-slate-100">
-                        {new Intl.NumberFormat('id-ID').format(row.stock)}
-                    </span>{' '}
-                    <span className="text-xs text-muted-foreground">
-                        {row.unit}
+                <div className="text-right tabular-nums">
+                    <span className="font-medium text-foreground">
+                        {formatCurrency(row.stock_value)}
                     </span>
+                    <p className="text-[11px] text-muted-foreground">
+                        HPP {formatCurrency(row.avg_cost)}
+                    </p>
                 </div>
             ),
         },
@@ -328,26 +307,20 @@ export default function Dashboard() {
             key: 'status',
             header: 'Status',
             cell: (row) => {
-                const meta = STATUS_META[row.status];
+                const statusMeta = resolveStockStatus(row);
 
                 return (
-                    <StatusBadge variant={meta.variant}>
-                        {meta.label}
+                    <StatusBadge variant={statusMeta.variant}>
+                        {statusMeta.label}
                     </StatusBadge>
                 );
             },
         },
         {
-            key: 'updatedAt',
-            header: 'Diperbarui',
-            className: 'whitespace-nowrap text-xs text-muted-foreground',
-            accessor: 'updatedAt',
-        },
-        {
             key: 'actions',
-            header: '',
+            header: 'Aksi',
             align: 'right',
-            headerClassName: 'w-12',
+            headerClassName: 'w-16',
             cell: (row) => (
                 <DropdownMenu>
                     <DropdownMenuTrigger asChild>
@@ -356,32 +329,91 @@ export default function Dashboard() {
                             variant="ghost"
                             size="icon"
                             aria-label={`Aksi untuk ${row.name}`}
-                            className="size-8 cursor-pointer text-slate-500 hover:text-slate-900"
+                            className="size-8 cursor-pointer text-muted-foreground hover:text-foreground"
                         >
                             <MoreHorizontal className="size-4" />
                         </Button>
                     </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="w-44">
-                        <DropdownMenuItem className="cursor-pointer">
-                            Lihat detail
-                        </DropdownMenuItem>
-                        <DropdownMenuItem className="cursor-pointer">
-                            Catat mutasi stok
-                        </DropdownMenuItem>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem
-                            variant="destructive"
-                            onClick={() => setItemToDelete(row)}
-                            className="cursor-pointer text-destructive focus:text-destructive"
-                        >
-                            <Trash2 className="size-4" />
-                            Hapus barang
-                        </DropdownMenuItem>
+                    <DropdownMenuContent align="end" className="w-48">
+                        {canViewTransactions && (
+                            <DropdownMenuItem
+                                asChild
+                                className="cursor-pointer"
+                            >
+                                <Link
+                                    href={movementsIndex({
+                                        query: { item_id: row.id },
+                                    })}
+                                >
+                                    <History className="size-4" />
+                                    Lihat Kartu Stok
+                                </Link>
+                            </DropdownMenuItem>
+                        )}
+                        {canManageTransactions && (
+                            <DropdownMenuItem
+                                asChild
+                                className="cursor-pointer"
+                            >
+                                <Link href={createReceipt()}>
+                                    <ArrowDownToLine className="size-4" />
+                                    Catat Barang Masuk
+                                </Link>
+                            </DropdownMenuItem>
+                        )}
+                        {canManageItems && (
+                            <DropdownMenuItem
+                                asChild
+                                className="cursor-pointer"
+                            >
+                                <Link href={editItem(row.id)}>
+                                    <Pencil className="size-4" />
+                                    Ubah Data Barang
+                                </Link>
+                            </DropdownMenuItem>
+                        )}
                     </DropdownMenuContent>
                 </DropdownMenu>
             ),
         },
     ];
+
+    const renderMovementReference = (row: StockMovementRecord) => {
+        if (!row.reference_id || !row.reference_number) {
+            return <span className="text-xs text-muted-foreground">—</span>;
+        }
+
+        const href =
+            row.reference_kind === 'receipt'
+                ? showReceipt(row.reference_id)
+                : row.reference_kind === 'issue'
+                  ? showIssue(row.reference_id)
+                  : row.reference_kind === 'return'
+                    ? showReturn(row.reference_id)
+                    : row.reference_kind === 'opname'
+                      ? showOpname(row.reference_id)
+                      : null;
+
+        if (!href) {
+            return (
+                <span className="font-mono text-xs text-muted-foreground">
+                    {row.reference_number}
+                </span>
+            );
+        }
+
+        return (
+            <Link
+                href={href}
+                className="font-mono text-xs font-semibold text-foreground underline-offset-4 hover:text-brand hover:underline"
+            >
+                {row.reference_number}
+            </Link>
+        );
+    };
+
+    const totalMonthTransactions =
+        stats.month_receipts_count + stats.month_issues_count;
 
     return (
         <>
@@ -390,180 +422,494 @@ export default function Dashboard() {
             <PageContainer>
                 <PageHeader
                     title="Ringkasan Inventaris"
-                    description="Pantau ketersediaan stok material, kelistrikan, dan peralatan operasional di seluruh lokasi."
-                    badge={1248}
+                    description="Pantau ketersediaan stok, valuasi persediaan, antrean persetujuan barang kembali, dan mutasi terbaru secara real-time."
+                    badge={stats.active_items_count}
                     actions={
-                        <>
-                            <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                className="h-9 cursor-pointer bg-white shadow-none dark:bg-card"
-                            >
-                                <Download className="size-4" />
-                                Ekspor CSV
-                            </Button>
-                            <Button
-                                type="button"
-                                size="sm"
-                                className="h-9 cursor-pointer bg-brand text-white hover:bg-[#e0651f]"
-                            >
-                                <Plus className="size-4" />
-                                Tambah Barang
-                            </Button>
-                        </>
+                        <div className="flex flex-wrap items-center gap-2">
+                            {canManageTransactions && (
+                                <>
+                                    <Button
+                                        asChild
+                                        variant="outline"
+                                        size="sm"
+                                        className="h-9"
+                                    >
+                                        <Link href={createReceipt()}>
+                                            <ArrowDownToLine className="size-4" />
+                                            Barang Masuk
+                                        </Link>
+                                    </Button>
+                                    <Button
+                                        asChild
+                                        variant="outline"
+                                        size="sm"
+                                        className="h-9"
+                                    >
+                                        <Link href={createIssue()}>
+                                            <ArrowUpFromLine className="size-4" />
+                                            Barang Keluar
+                                        </Link>
+                                    </Button>
+                                </>
+                            )}
+                            {canManageItems && (
+                                <Button
+                                    asChild
+                                    size="sm"
+                                    className="h-9 bg-brand text-white hover:bg-[#e0651f]"
+                                >
+                                    <Link href={createItem()}>
+                                        <Plus className="size-4" />
+                                        Tambah Barang
+                                    </Link>
+                                </Button>
+                            )}
+                        </div>
                     }
                 />
 
                 <StatCardGrid columns={4}>
                     <StatCard
-                        label="Total SKU Terdaftar"
-                        value={1248}
+                        label="SKU Aktif"
+                        value={stats.active_items_count}
                         icon={Box}
                         tone="brand"
-                        delta={{ label: '+24 SKU', trend: 'up' }}
-                        helper="bulan ini"
+                        helper={`${stats.normal_stock_count} stok dalam kondisi normal`}
                     />
                     <StatCard
-                        label="Stok Tersedia Normal"
-                        value={1192}
-                        icon={PackageCheck}
+                        label="Total Nilai Persediaan"
+                        value={formatCurrency(stats.total_inventory_value)}
+                        icon={Wallet}
                         tone="success"
-                        helper="95,5% dari total item"
+                        helper="berdasarkan HPP rata-rata aktif"
                     />
                     <StatCard
-                        label="Stok Menipis / Habis"
-                        value={42}
+                        label="Stok Perlu Restok"
+                        value={stats.critical_stock_count}
                         icon={AlertTriangle}
-                        tone="warning"
-                        delta={{ label: '8 item habis', trend: 'down' }}
-                        helper="perlu restok"
+                        tone={
+                            stats.out_of_stock_count > 0
+                                ? 'danger'
+                                : stats.low_stock_count > 0
+                                  ? 'warning'
+                                  : 'default'
+                        }
+                        delta={
+                            stats.critical_stock_count > 0
+                                ? {
+                                      label: `${stats.out_of_stock_count} habis • ${stats.low_stock_count} menipis`,
+                                      trend: 'down',
+                                  }
+                                : undefined
+                        }
+                        helper={
+                            stats.critical_stock_count > 0
+                                ? 'prioritas pengadaan'
+                                : 'semua stok di atas batas minimum'
+                        }
                     />
                     <StatCard
-                        label="Dalam Pemeliharaan"
-                        value={14}
-                        icon={Wrench}
+                        label="Transaksi Bulan Ini"
+                        value={totalMonthTransactions}
+                        icon={ArrowLeftRight}
                         tone="default"
-                        helper="peralatan & mesin aktif"
+                        delta={
+                            stats.pending_returns_count > 0
+                                ? {
+                                      label: `${stats.pending_returns_count} retur pending`,
+                                      trend: 'neutral',
+                                  }
+                                : undefined
+                        }
+                        helper={`${stats.month_receipts_count} masuk • ${stats.month_issues_count} keluar`}
                     />
                 </StatCardGrid>
 
+                {canViewTransactions && pendingReturns.length > 0 && (
+                    <SectionCard
+                        compact
+                        title={`Menunggu Persetujuan Barang Kembali (${stats.pending_returns_count})`}
+                        description={
+                            canApproveReturns
+                                ? 'Tinjau pengajuan barang sisa dari tukang/staff agar item kondisi baik segera masuk kembali ke stok.'
+                                : 'Daftar pengajuan barang kembali yang sedang menunggu verifikasi admin.'
+                        }
+                        actions={
+                            <Button
+                                asChild
+                                variant="outline"
+                                size="sm"
+                                className="h-8 text-xs"
+                            >
+                                <Link
+                                    href={returnsIndex({
+                                        query: { status: 'pending' },
+                                    })}
+                                >
+                                    Lihat Semua
+                                    <ArrowRight className="size-3.5" />
+                                </Link>
+                            </Button>
+                        }
+                        contentClassName="p-0"
+                    >
+                        <div className="overflow-x-auto">
+                            <Table>
+                                <TableHeader>
+                                    <TableRow>
+                                        <TableHead>No. Retur</TableHead>
+                                        <TableHead>Tgl Kembali</TableHead>
+                                        <TableHead>
+                                            Ref. Barang Keluar
+                                        </TableHead>
+                                        <TableHead>Dikembalikan Oleh</TableHead>
+                                        <TableHead className="text-right">
+                                            Item / Qty
+                                        </TableHead>
+                                        <TableHead className="w-36 text-right">
+                                            Aksi
+                                        </TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {pendingReturns.map((ret) => (
+                                        <TableRow key={ret.id}>
+                                            <TableCell>
+                                                <Link
+                                                    href={showReturn(ret.id)}
+                                                    className="inline-flex items-center gap-1.5 font-mono text-xs font-semibold text-foreground underline-offset-4 hover:text-brand hover:underline"
+                                                >
+                                                    <Clock className="size-3.5 text-amber-500" />
+                                                    {ret.number}
+                                                </Link>
+                                            </TableCell>
+                                            <TableCell className="text-xs whitespace-nowrap text-muted-foreground">
+                                                {formatDate(ret.return_date)}
+                                            </TableCell>
+                                            <TableCell>
+                                                {ret.goods_issue ? (
+                                                    <div>
+                                                        <span className="font-mono text-xs font-medium text-foreground">
+                                                            {
+                                                                ret.goods_issue
+                                                                    .number
+                                                            }
+                                                        </span>
+                                                        {ret.goods_issue
+                                                            .job_reference && (
+                                                            <p className="text-[11px] text-muted-foreground">
+                                                                {
+                                                                    ret
+                                                                        .goods_issue
+                                                                        .job_reference
+                                                                }
+                                                            </p>
+                                                        )}
+                                                    </div>
+                                                ) : (
+                                                    <span className="text-xs text-muted-foreground">
+                                                        —
+                                                    </span>
+                                                )}
+                                            </TableCell>
+                                            <TableCell className="text-sm font-medium text-foreground">
+                                                {ret.returned_by}
+                                            </TableCell>
+                                            <TableCell className="text-right tabular-nums">
+                                                <span className="font-semibold text-foreground">
+                                                    {formatQty(ret.total_qty)}
+                                                </span>
+                                                <p className="text-[11px] text-muted-foreground">
+                                                    {ret.items_count ?? 0} baris
+                                                </p>
+                                            </TableCell>
+                                            <TableCell className="text-right">
+                                                <Button
+                                                    asChild
+                                                    size="sm"
+                                                    variant={
+                                                        canApproveReturns
+                                                            ? 'default'
+                                                            : 'outline'
+                                                    }
+                                                    className={
+                                                        canApproveReturns
+                                                            ? 'h-8 bg-brand text-xs text-white hover:bg-[#e0651f]'
+                                                            : 'h-8 text-xs'
+                                                    }
+                                                >
+                                                    <Link
+                                                        href={showReturn(
+                                                            ret.id,
+                                                        )}
+                                                    >
+                                                        {canApproveReturns
+                                                            ? 'Tinjau & Setujui'
+                                                            : 'Lihat Detail'}
+                                                    </Link>
+                                                </Button>
+                                            </TableCell>
+                                        </TableRow>
+                                    ))}
+                                </TableBody>
+                            </Table>
+                        </div>
+                    </SectionCard>
+                )}
+
                 <DataTable
                     columns={columns}
-                    data={paginatedItems}
+                    data={items.data}
                     rowKey={(row) => row.id}
-                    sortBy={sortBy}
-                    sortDirection={sortDirection}
-                    onSort={handleSort}
-                    selectable
-                    selectedRowKeys={selectedKeys}
-                    onSelectionChange={setSelectedKeys}
+                    sortBy={
+                        filters.sort_by === 'priority'
+                            ? undefined
+                            : filters.sort_by
+                    }
+                    sortDirection={filters.sort_direction}
+                    onSort={(columnKey, direction) =>
+                        applyQuery({
+                            sort_by: columnKey,
+                            sort_direction: direction,
+                            page: 1,
+                        })
+                    }
                     toolbar={
                         <FilterBar
                             activeFilters={activeFilterChips}
-                            onResetFilters={handleResetFilters}
-                            hasActiveFilters={Boolean(
-                                search || category || status,
-                            )}
+                            hasActiveFilters={hasFilters}
+                            onResetFilters={() =>
+                                applyQuery({
+                                    search: '',
+                                    category_id: '',
+                                    stock_status: '',
+                                    sort_by: 'priority',
+                                    sort_direction: 'asc',
+                                    page: 1,
+                                })
+                            }
                             actions={
-                                selectedKeys.length > 0 ? (
-                                    <span className="text-xs font-medium text-slate-600 tabular-nums dark:text-slate-300">
-                                        {selectedKeys.length} item dipilih
-                                    </span>
-                                ) : (
+                                stats.critical_stock_count > 0 &&
+                                filters.stock_status !== 'critical' ? (
                                     <Button
                                         type="button"
                                         variant="outline"
                                         size="sm"
-                                        className="h-9 cursor-pointer bg-white text-xs shadow-none dark:bg-slate-900/60"
+                                        onClick={() =>
+                                            applyQuery({
+                                                stock_status: 'critical',
+                                                page: 1,
+                                            })
+                                        }
+                                        className="h-9 cursor-pointer border-amber-500/40 text-xs text-amber-700 hover:bg-amber-500/10 dark:text-amber-300"
                                     >
-                                        <ArrowDownUp className="size-3.5" />
-                                        Catat Mutasi
+                                        <AlertTriangle className="size-3.5" />
+                                        Perlu Restok (
+                                        {stats.critical_stock_count})
                                     </Button>
-                                )
+                                ) : undefined
                             }
                         >
                             <SearchInput
-                                value={search}
-                                onChange={(value) => {
-                                    setSearch(value);
-                                    setPage(1);
-                                }}
-                                placeholder="Cari SKU, nama barang, atau lokasi..."
+                                value={filters.search}
+                                onChange={(value) =>
+                                    applyQuery({ search: value, page: 1 })
+                                }
+                                debounceMs={300}
+                                placeholder="Cari SKU, nama barang, atau kategori..."
                             />
                             <FilterSelect
-                                value={category}
-                                onValueChange={(value) => {
-                                    setCategory(value);
-                                    setPage(1);
-                                }}
-                                options={CATEGORY_OPTIONS}
+                                value={filters.category_id}
+                                onValueChange={(value) =>
+                                    applyQuery({ category_id: value, page: 1 })
+                                }
+                                options={categoryOptions}
                                 placeholder="Semua kategori"
                                 allLabel="Semua kategori"
                             />
                             <FilterSelect
-                                value={status}
-                                onValueChange={(value) => {
-                                    setStatus(value);
-                                    setPage(1);
-                                }}
-                                options={STATUS_OPTIONS}
-                                placeholder="Semua status"
-                                allLabel="Semua status"
+                                value={filters.stock_status}
+                                onValueChange={(value) =>
+                                    applyQuery({ stock_status: value, page: 1 })
+                                }
+                                options={STOCK_STATUS_OPTIONS}
+                                placeholder="Semua status stok"
+                                allLabel="Semua status stok"
                             />
                         </FilterBar>
                     }
                     footer={
                         <Pagination
-                            currentPage={safePage}
-                            lastPage={lastPage}
-                            perPage={perPage}
-                            total={filteredItems.length}
-                            onPageChange={setPage}
-                            onPerPageChange={(nextPerPage) => {
-                                setPerPage(nextPerPage);
-                                setPage(1);
-                            }}
-                            perPageOptions={[5, 10, 25, 50]}
+                            paginator={items}
+                            onPerPageChange={(perPage) =>
+                                applyQuery({ per_page: perPage, page: 1 })
+                            }
+                            perPageOptions={[10, 25, 50]}
                             itemLabel="barang"
                         />
                     }
                     emptyState={{
-                        title: 'Tidak ada barang ditemukan',
-                        description:
-                            'Coba ubah kata kunci pencarian atau reset filter kategori dan status.',
-                        action: (
+                        icon: Box,
+                        title: hasFilters
+                            ? 'Barang tidak ditemukan'
+                            : 'Belum ada barang aktif terdaftar',
+                        description: hasFilters
+                            ? 'Coba ubah kata kunci pencarian atau reset filter kategori dan status stok.'
+                            : 'Tambahkan master barang terlebih dahulu untuk mulai memantau stok persediaan.',
+                        action: hasFilters ? (
                             <Button
                                 type="button"
                                 variant="outline"
                                 size="sm"
-                                onClick={handleResetFilters}
+                                onClick={() =>
+                                    applyQuery({
+                                        search: '',
+                                        category_id: '',
+                                        stock_status: '',
+                                        page: 1,
+                                    })
+                                }
                                 className="cursor-pointer"
                             >
                                 Reset Filter
                             </Button>
-                        ),
+                        ) : canManageItems ? (
+                            <Button
+                                asChild
+                                size="sm"
+                                className="bg-brand text-white hover:bg-[#e0651f]"
+                            >
+                                <Link href={createItem()}>
+                                    <Plus className="size-4" />
+                                    Tambah Barang Pertama
+                                </Link>
+                            </Button>
+                        ) : undefined,
                     }}
                 />
-            </PageContainer>
 
-            <ConfirmDialog
-                open={Boolean(itemToDelete)}
-                onOpenChange={(open) => {
-                    if (!open) {
-                        setItemToDelete(null);
-                    }
-                }}
-                title="Hapus data barang?"
-                description={
-                    itemToDelete
-                        ? `Barang "${itemToDelete.name}" (${itemToDelete.sku}) akan dihapus dari daftar contoh ini.`
-                        : undefined
-                }
-                confirmLabel="Ya, Hapus"
-                variant="destructive"
-                onConfirm={handleDeleteConfirm}
-            />
+                {canViewTransactions && (
+                    <SectionCard
+                        compact
+                        title="Mutasi Stok Terbaru"
+                        description="8 pergerakan stok terakhir dari penerimaan, pengeluaran, barang kembali, dan stock opname."
+                        actions={
+                            <Button
+                                asChild
+                                variant="outline"
+                                size="sm"
+                                className="h-8 text-xs"
+                            >
+                                <Link href={movementsIndex()}>
+                                    Lihat Kartu Stok
+                                    <ArrowRight className="size-3.5" />
+                                </Link>
+                            </Button>
+                        }
+                        contentClassName="p-0"
+                    >
+                        {recentMovements.length === 0 ? (
+                            <div className="px-4 py-8 text-center text-xs text-muted-foreground">
+                                Belum ada mutasi stok tercatat.
+                            </div>
+                        ) : (
+                            <div className="overflow-x-auto">
+                                <Table>
+                                    <TableHeader>
+                                        <TableRow>
+                                            <TableHead>Waktu</TableHead>
+                                            <TableHead>Barang</TableHead>
+                                            <TableHead>Tipe</TableHead>
+                                            <TableHead>Referensi</TableHead>
+                                            <TableHead className="text-right">
+                                                Perubahan
+                                            </TableHead>
+                                            <TableHead className="text-right">
+                                                Saldo Akhir
+                                            </TableHead>
+                                        </TableRow>
+                                    </TableHeader>
+                                    <TableBody>
+                                        {recentMovements.map((movement) => {
+                                            const qty = Number(movement.qty);
+                                            const prefix = qty > 0 ? '+' : '';
+                                            const unitCode =
+                                                movement.item?.unit?.code ?? '';
+
+                                            return (
+                                                <TableRow key={movement.id}>
+                                                    <TableCell className="text-xs whitespace-nowrap text-muted-foreground">
+                                                        {formatDateTime(
+                                                            movement.moved_at,
+                                                        )}
+                                                    </TableCell>
+                                                    <TableCell>
+                                                        <p className="text-sm font-medium text-foreground">
+                                                            {movement.item
+                                                                ?.name ?? '—'}
+                                                        </p>
+                                                        <p className="font-mono text-[11px] text-muted-foreground">
+                                                            {movement.item
+                                                                ?.sku ?? '—'}
+                                                        </p>
+                                                    </TableCell>
+                                                    <TableCell>
+                                                        <StatusBadge
+                                                            variant={
+                                                                MOVEMENT_TYPE_VARIANT[
+                                                                    movement
+                                                                        .type
+                                                                ] ?? 'neutral'
+                                                            }
+                                                            dot={false}
+                                                        >
+                                                            {
+                                                                movement.type_label
+                                                            }
+                                                        </StatusBadge>
+                                                    </TableCell>
+                                                    <TableCell>
+                                                        {renderMovementReference(
+                                                            movement,
+                                                        )}
+                                                    </TableCell>
+                                                    <TableCell className="text-right tabular-nums">
+                                                        <span
+                                                            className={
+                                                                qty > 0
+                                                                    ? 'font-semibold text-emerald-600 dark:text-emerald-400'
+                                                                    : qty < 0
+                                                                      ? 'font-semibold text-destructive'
+                                                                      : 'text-muted-foreground'
+                                                            }
+                                                        >
+                                                            {prefix}
+                                                            {formatQty(
+                                                                qty,
+                                                            )}{' '}
+                                                            <span className="text-xs font-normal text-muted-foreground">
+                                                                {unitCode}
+                                                            </span>
+                                                        </span>
+                                                    </TableCell>
+                                                    <TableCell className="text-right font-semibold tabular-nums">
+                                                        {formatQty(
+                                                            movement.qty_after,
+                                                        )}{' '}
+                                                        <span className="text-xs font-normal text-muted-foreground">
+                                                            {unitCode}
+                                                        </span>
+                                                    </TableCell>
+                                                </TableRow>
+                                            );
+                                        })}
+                                    </TableBody>
+                                </Table>
+                            </div>
+                        )}
+                    </SectionCard>
+                )}
+            </PageContainer>
         </>
     );
 }
