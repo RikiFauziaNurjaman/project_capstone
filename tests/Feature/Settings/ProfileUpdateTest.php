@@ -1,6 +1,8 @@
 <?php
 
 use App\Models\User;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 
 test('profile page is displayed', function () {
     $user = User::factory()->create();
@@ -31,6 +33,59 @@ test('profile information can be updated', function () {
     expect($user->name)->toBe('Test User');
     expect($user->email)->toBe('test@example.com');
     expect($user->email_verified_at)->toBeNull();
+});
+
+test('user can upload and replace their profile photo', function () {
+    Storage::fake('public');
+    $user = User::factory()->create();
+    $previousAvatarPath = 'avatars/previous.png';
+    Storage::disk('public')->put($previousAvatarPath, 'previous photo');
+    $user->avatar_path = $previousAvatarPath;
+    $user->save();
+
+    $response = $this
+        ->actingAs($user)
+        ->patch(route('profile.avatar.update'), [
+            'avatar' => UploadedFile::fake()->image('profile.png'),
+        ]);
+
+    $response
+        ->assertSessionHasNoErrors()
+        ->assertRedirect(route('profile.edit'));
+
+    $user->refresh();
+
+    expect($user->avatar_path)->not->toBe($previousAvatarPath);
+    expect($user->avatar)->toBe(Storage::disk('public')->url($user->avatar_path));
+    Storage::disk('public')->assertExists($user->avatar_path);
+    Storage::disk('public')->assertMissing($previousAvatarPath);
+});
+
+test('profile photo must be an allowed image file', function () {
+    Storage::fake('public');
+    $user = User::factory()->create();
+
+    $response = $this
+        ->actingAs($user)
+        ->from(route('profile.edit'))
+        ->patch(route('profile.avatar.update'), [
+            'avatar' => UploadedFile::fake()->create('profile.txt', 10, 'text/plain'),
+        ]);
+
+    $response
+        ->assertSessionHasErrors('avatar')
+        ->assertRedirect(route('profile.edit'));
+
+    expect($user->fresh()->avatar_path)->toBeNull();
+    expect(Storage::disk('public')->allFiles('avatars'))->toBeEmpty();
+});
+
+test('guest cannot upload a profile photo', function () {
+    $this
+        ->patch(route('profile.avatar.update'), [
+            'avatar' => UploadedFile::fake()->create('profile.png', 10, 'image/png'),
+        ])
+        ->assertRedirect(route('login'));
 });
 
 test('email is stored in lowercase so the user can still log in', function () {

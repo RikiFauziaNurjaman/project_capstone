@@ -1,6 +1,7 @@
 import { Form, Head, usePage } from '@inertiajs/react';
 import { Link } from '@inertiajs/react';
 import ProfileController from '@/actions/App/Http/Controllers/Settings/ProfileController';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import DeleteUser from '@/components/delete-user';
 import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
@@ -31,6 +32,61 @@ export default function Profile({
             <h1 className="sr-only">Profile settings</h1>
 
             <div className="space-y-6">
+                <div className="space-y-6">
+                    <Heading
+                        variant="small"
+                        title="Foto Profil"
+                        description="Unggah atau ganti foto profil Anda."
+                    />
+
+                    <Form
+                        {...ProfileController.updateAvatar.form()}
+                        options={{
+                            preserveScroll: true,
+                        }}
+                        className="space-y-4"
+                    >
+                        {({ processing, errors }) => (
+                            <>
+                                <div className="flex items-center gap-4">
+                                    <Avatar className="size-16">
+                                        <AvatarImage
+                                            src={auth.user.avatar}
+                                            alt={auth.user.name}
+                                        />
+                                        <AvatarFallback>
+                                            {auth.user.name
+                                                .slice(0, 1)
+                                                .toUpperCase()}
+                                        </AvatarFallback>
+                                    </Avatar>
+                                    <div className="grid gap-2">
+                                        <Label htmlFor="avatar">
+                                            Pilih foto (JPG, PNG, WEBP; maks.
+                                            2 MB)
+                                        </Label>
+                                        <Input
+                                            id="avatar"
+                                            name="avatar"
+                                            type="file"
+                                            accept="image/jpeg,image/png,image/webp"
+                                            required
+                                        />
+                                        <InputError
+                                            className="mt-1"
+                                            message={errors.avatar}
+                                        />
+                                    </div>
+                                </div>
+
+                                <Button disabled={processing}>
+                                    Simpan Foto Profil
+                                </Button>
+                            </>
+                        )}
+                    </Form>
+                </div>
+
                 <Heading
                     variant="small"
                     title="Profile"
